@@ -14,7 +14,7 @@ const STEPS = {
   region: { shift: 1, peel: 1, slice: 0.62, yaw: -0.42, slide: 1, zoom: 0.52 },
   cells:  { shift: 1, peel: 1, slice: 0.62, yaw: -0.42, slide: 1, zoom: 1 },
 }
-type State = typeof STEPS.head
+type State = typeof STEPS.head & { spin: number }
 
 const HEAD_MM = 251 // height of the head view at the depth of the head
 const START = { x: 0.5, y: SLIDE.height / SLIDE.width / 2, w: 1.62 } // whole slide, in slide widths
@@ -26,15 +26,15 @@ const specimen = $('.specimen'), headBox = $('.head'), canvas = $<HTMLCanvasElem
 const notes = [...stage.querySelectorAll<HTMLElement>('.note')]
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
-const now: State = { ...STEPS.head }
-const turn = { yaw: 0, pitch: 0 } // added by dragging
+const now: State = { ...STEPS.head, spin: 0 }
+const turn = { yaw: 0, pitch: 0, at: 0 } // added by dragging, at this scroll position
 const look = { yaw: 0, pitch: 0 } // added by the pointer passing by
 let head: Head | undefined, viewer: Viewer | undefined, aim: typeof aimSlide | undefined
-let side = 0, frame = 0, last = 0, slow = 0
+let side = 0, frame = 0, last = 0, asked = 0, slow = 0
 let quality = Math.min(devicePixelRatio, 1.5)
 let settle: ReturnType<typeof setTimeout> | undefined
 
-function goal(): State {
+function goal(): typeof STEPS.head {
   const middle = innerHeight / 2
   const at = notes.map((n) => { const r = n.getBoundingClientRect(); return r.top + r.height / 2 })
   const step = (i: number) => STEPS[notes[i].dataset.step as keyof typeof STEPS]
@@ -46,7 +46,7 @@ function goal(): State {
   const t = Math.min(Math.max((f - 0.12) / 0.7, 0), 1)
   const e = t * t * (3 - 2 * t)
   const a = step(next - 1), b = step(next)
-  return Object.fromEntries(Object.keys(a).map((k) => [k, a[k as keyof State] + (b[k as keyof State] - a[k as keyof State]) * e])) as State
+  return Object.fromEntries(Object.keys(a).map((k) => [k, a[k as keyof typeof a] + (b[k as keyof typeof a] - a[k as keyof typeof a]) * e])) as typeof a
 }
 
 /** Sets a scale bar to a round length that fits. */
@@ -77,7 +77,7 @@ function paint(ratio: number, steps: number) {
 
   if (head && s < 0.56) {
     head.resize(side, ratio)
-    head.draw({ peel: now.peel, slice: now.slice, yaw: now.yaw + turn.yaw + look.yaw, pitch: 0.13 + turn.pitch + look.pitch, steps })
+    head.draw({ peel: now.peel, slice: now.slice, yaw: now.yaw + turn.yaw * now.spin + look.yaw, pitch: 0.13 + turn.pitch * now.spin + look.pitch, steps })
     headBox.classList.add('live')
   }
 }
@@ -86,7 +86,10 @@ function tick(time: number) {
   frame = 0
   const dt = last ? Math.min(time - last, 100) : 16
   last = time
-  const to = goal()
+  // The spin from dragging wears off as the page scrolls on, so each note shows what it describes.
+  const to: State = { ...goal(), spin: Math.max(1 - Math.abs(scrollY - turn.at) / (innerHeight * 0.6), 0) }
+  // The head stays until there is a slide to take its place.
+  if (!viewer?.isOpen()) to.slide = to.zoom = 0
   const rate = calm.matches ? 1 : 1 - Math.exp(-dt / 110)
   let moving = false
   for (const k of Object.keys(now) as (keyof State)[]) {
@@ -94,30 +97,37 @@ function tick(time: number) {
     if (Math.abs(to[k] - now[k]) > 0.0008) moving = true
     else now[k] = to[k]
   }
-  // Render at lower resolution on machines that can't keep up, then sharpen once still.
-  if (dt > 34) slow++
+  // Render at lower resolution on machines that can't keep up, then sharpen once still. What counts is
+  // how long this frame took to come, which also holds when single frames are drawn for a moving pointer.
+  if (performance.now() - asked > 34) slow++
   else slow = Math.max(slow - 0.5, 0)
   if (slow > 4 && quality > 0.5) { quality *= 0.8; slow = 0 }
   paint(quality, 260)
   if (moving) return wake()
   last = 0
   clearTimeout(settle)
-  settle = setTimeout(() => paint(Math.min(devicePixelRatio, 2), 520), 160)
+  settle = setTimeout(() => paint(Math.min(devicePixelRatio, 2, quality * 2), 520), 160)
 }
 
 function wake() {
   clearTimeout(settle)
-  frame ||= requestAnimationFrame(tick)
+  if (frame) return
+  asked = performance.now()
+  frame = requestAnimationFrame(tick)
 }
 
 let loadingSlide = false
 async function loadSlide() {
   if (loadingSlide) return
   loadingSlide = true
-  const slide = await import('./slide')
-  aim = slide.look
-  viewer = slide.openSlide($('.slide'), false)
-  viewer.addOnceHandler('open', wake)
+  try {
+    const slide = await import('./slide')
+    aim = slide.look
+    viewer = slide.openSlide($('.slide'), false)
+    viewer.addOnceHandler('open', wake)
+  } catch {
+    setTimeout(() => { loadingSlide = false }, 3000) // then the next scroll tries again
+  }
 }
 
 new ResizeObserver(() => { side = specimen.clientWidth; wake() }).observe(specimen)
@@ -131,9 +141,12 @@ addEventListener('scroll', () => {
 specimen.addEventListener('pointerdown', (e) => {
   if (now.slide > 0.5) return
   specimen.setPointerCapture(e.pointerId)
-  const from = { x: e.clientX, y: e.clientY, yaw: turn.yaw, pitch: turn.pitch }
+  const from = { x: e.clientX, y: e.clientY, yaw: turn.yaw * now.spin, pitch: turn.pitch * now.spin }
+  Object.assign(turn, { yaw: from.yaw, pitch: from.pitch, at: scrollY })
+  now.spin = 1
   const move = (m: PointerEvent) => {
-    turn.yaw = from.yaw + (m.clientX - from.x) * 0.008
+    const yaw = from.yaw + (m.clientX - from.x) * 0.008
+    turn.yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw)) // under half a turn, so it unwinds the short way
     turn.pitch = Math.min(Math.max(from.pitch + (m.clientY - from.y) * 0.005, -0.5), 0.9)
     wake()
   }
@@ -157,22 +170,34 @@ if (matchMedia('(hover: hover)').matches && !calm.matches) {
 new IntersectionObserver(([e]) => document.querySelector('.nav')!.classList.toggle('named', !e.isIntersecting), { rootMargin: '-60px 0px 0px' }).observe($('h1'))
 
 const dialog = document.querySelector<HTMLDialogElement>('.viewer')!
-let full: Viewer | undefined
+const status = dialog.querySelector('.viewer-status')!
+let full: Viewer | undefined, opening = false
+// Connected before the viewer has loaded, so that Close always works.
+dialog.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest('button')
+  if (b?.dataset.zoom) { full?.viewport.zoomBy(Number(b.dataset.zoom)); full?.viewport.applyConstraints() }
+  else if (b) dialog.close()
+})
 document.querySelector('#explore')!.addEventListener('click', async () => {
   dialog.showModal()
-  if (full) return
-  const { openSlide } = await import('./slide')
-  full = openSlide(dialog.querySelector('.viewer-slide')!, true)
-  const bar = dialog.querySelector<HTMLElement>('.scale')!
-  const update = () => setScale(bar, (SLIDE.width * SLIDE.micronsPerPixel) / (full!.viewport.getZoom(true) * dialog.clientWidth))
-  full.addHandler('open', update)
-  full.addHandler('animation', update)
-  full.addHandler('resize', update)
-  dialog.addEventListener('click', (e) => {
-    const b = (e.target as HTMLElement).closest('button')
-    if (b?.dataset.zoom) { full!.viewport.zoomBy(Number(b.dataset.zoom)); full!.viewport.applyConstraints() }
-    else if (b) dialog.close()
-  })
+  if (full || opening) return
+  opening = true
+  status.textContent = 'Loading the slide…'
+  try {
+    const { openSlide } = await import('./slide')
+    if (!dialog.open) return
+    full = openSlide(dialog.querySelector('.viewer-slide')!, true)
+    const bar = dialog.querySelector<HTMLElement>('.scale')!
+    const update = () => setScale(bar, (SLIDE.width * SLIDE.micronsPerPixel) / (full!.viewport.getZoom(true) * dialog.clientWidth))
+    full.addHandler('open', update)
+    full.addHandler('animation', update)
+    full.addHandler('resize', update)
+    status.textContent = ''
+  } catch {
+    status.textContent = 'The slide didn’t load. Reload the page to try again.'
+  } finally {
+    opening = false
+  }
 })
 
 // The page is complete with the still image. Load the renderer once it has settled.
@@ -180,6 +205,7 @@ const start = async () => {
   try {
     const { createHead } = await import('./head')
     head = await createHead(canvas)
+    canvas.addEventListener('webglcontextrestored', wake) // phones drop it to save memory
     wake()
   } catch (e) {
     console.warn('The head stays a still image:', e)

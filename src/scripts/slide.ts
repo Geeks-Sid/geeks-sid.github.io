@@ -8,6 +8,7 @@ export function openSlide(element: HTMLElement, interactive: boolean) {
     showNavigationControl: false,
     mouseNavEnabled: interactive,
     keyboardNavEnabled: interactive,
+    tabIndex: interactive ? 0 : -1,
     gestureSettingsMouse: { clickToZoom: false, dblClickToZoom: true },
     animationTime: interactive ? 0.7 : 0.01,
     visibilityRatio: interactive ? 0.4 : 0,

@@ -1,11 +1,18 @@
+import { papers } from './papers'
+
+// The current job. The whole site reads it from here, search engine data included.
+const role = 'Imaging Scientist'
+const employer = 'Children’s Hospital of Philadelphia'
+
 export const profile = {
   name: 'Siddhesh Thakur',
-  role: 'Imaging Scientist',
-  org: 'D3b, Children’s Hospital of Philadelphia',
+  role,
+  employer,
+  org: `D3b, ${employer}`,
   place: 'Philadelphia, Pennsylvania',
   email: 'siddhesh0011@gmail.com',
   description:
-    'Siddhesh Thakur builds AI for medical images, from whole-head MRI to single cells on a pathology slide. Imaging Scientist at Children’s Hospital of Philadelphia.',
+    `Siddhesh Thakur builds AI for medical images, from whole-head MRI to single cells on a pathology slide. ${role} at ${employer}.`,
   links: [
     { label: 'Google Scholar', url: 'https://scholar.google.com/citations?user=N-MzecYAAAAJ' },
     { label: 'GitHub', url: 'https://github.com/Geeks-Sid' },
@@ -27,14 +34,14 @@ export const software = [
     url: 'https://github.com/mlcommons/GaNDLF',
     text: 'Trains segmentation, regression and classification models on radiology and pathology images from a config file, with no code to write. Hosted by MLCommons.',
     part: 'Second-largest contributor of 50, 772 commits',
-    facts: '191 stars, 3,733 PyPI downloads last month',
+    facts: '191 stars, 3,733 PyPI downloads in a month (December 2026)',
   },
   {
     name: 'BrainMaGe',
     url: 'https://github.com/CBICA/BrainMaGe',
     text: 'Removes the skull from brain MRI when a tumor is present, using whichever scan sequences you have.',
     part: 'Lead author of the method',
-    facts: '39 stars, 124 citations',
+    facts: `39 stars, ${papers.find((p) => p.id === 'brain-extraction-glioma-neuroimage-2020')!.citations} citations`,
   },
   {
     name: 'TRACE',

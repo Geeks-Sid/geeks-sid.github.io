@@ -29,7 +29,7 @@ const size = (t: string) => papers.filter((p) => t === 'all' || (t === 'first' ?
       const [before, me, after] = byline(p)
       return (
         <li data-type={p.type} data-first={p.position === 1 ? '' : undefined} data-year={p.year} data-cites={p.citations}
-            data-text={`${p.title} ${p.authors.join(' ')} ${p.last ?? ''} ${p.venue} ${p.year}`.toLowerCase()}>
+            data-text={`${p.title} ${p.authors.join(' ')} ${p.last ?? ''} Siddhesh Thakur ${before}${me}${after} ${p.venue} ${p.year}`.toLowerCase()}>
           <span class="year">{i === 0 || papers[i - 1].year !== p.year ? p.year : ''}</span>
           <div>
             <h3>{p.url ? <a href={p.url}>{p.title}</a> : p.title}</h3>

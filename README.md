@@ -19,11 +19,10 @@ Every push to `main` builds the site and publishes it to GitHub Pages.
 | To change | Edit |
 | --- | --- |
 | Papers and citation counts | `src/data/publications.json` |
-| Jobs, education, grants, awards, talks, software, links | `src/data/profile.ts` (the home page and `/cv` both read it) |
+| Jobs, education, grants, awards, talks, software, links | `src/data/profile.ts` (the home page and `/cv` both read it). For a new job, change `role` and `employer` at the top and add the job to `experience` |
 | How the timeline opens | `src/components/Timeline.astro` and `src/scripts/timeline.ts` |
 | The text beside the head and the slide | `src/components/Stage.astro` |
 | "Out of the lab, into the clinic" | `src/pages/index.astro` |
-| LaTeX CV | `cv/` (not published) |
 
 ### Papers and citations
 
@@ -48,7 +47,7 @@ A paper looks like this:
 }
 ```
 
-`authors` holds up to the first six names, `position` is your place in the author list and `count` is how many authors there are. `type` is `journal`, `conference`, `preprint`, `abstract`, `dataset` or `other`. Leave out `url` and `doi` if the work has no public page.
+`authors` holds up to the first six names, `position` is your place in the author list and `count` is how many authors there are. `type` is `journal`, `conference`, `preprint`, `abstract`, `dataset` or `other`. Leave out `url` and `doi` if the work has no public page. The build stops with a message if an entry has an unknown `type`, a misspelled field or the wrong `position`.
 
 ### Blog posts
 

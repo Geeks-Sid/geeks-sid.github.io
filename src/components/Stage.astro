@@ -72,6 +72,7 @@ import { profile } from '../data/profile'
 
 <dialog class="viewer" aria-label="Glioblastoma slide viewer">
   <div class="viewer-slide"></div>
+  <p class="viewer-status" role="status"></p>
   <div class="scale"><i></i><span></span></div>
   <div class="viewer-bar">
     <button type="button" data-zoom="1.6" aria-label="Zoom in">+</button>
@@ -114,6 +115,7 @@ import { profile } from '../data/profile'
   .viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--glass); }
   .viewer::backdrop { background: var(--glass); }
   .viewer-slide { position: absolute; inset: 0; }
+  .viewer-status { position: absolute; inset: 45% var(--gutter) auto; text-align: center; pointer-events: none; }
   .viewer .scale { padding: 0.3rem 0.9rem; border-radius: 999px; background: var(--glass); }
   .viewer-bar { position: absolute; top: 1rem; right: var(--gutter); display: flex; gap: 0.5rem; }
   .viewer-bar button { min-width: 2.75rem; height: 2.75rem; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: var(--glass); }
