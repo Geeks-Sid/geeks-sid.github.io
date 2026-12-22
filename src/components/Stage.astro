@@ -9,6 +9,10 @@ import { profile } from '../data/profile'
       <div class="head">
         <img src="/volume/poster.webp" alt="" width="900" height="900" fetchpriority="high" />
         <canvas></canvas>
+        <div class="labels">
+          <svg viewBox="0 0 100 100"><marker id="dot" viewBox="-1 -1 2 2" markerWidth="1.1" markerHeight="1.1" markerUnits="userSpaceOnUse"><circle r="1" fill="#fff" /></marker><path /><path /><path /></svg>
+          <ul><li>Swelling</li><li>Active tumor</li><li>Dead core</li></ul>
+        </div>
       </div>
       <div class="field"><div class="slide"></div></div>
       <div class="scale"><i></i><span></span></div>
@@ -36,16 +40,39 @@ import { profile } from '../data/profile'
     <div class="note" data-step="inside">
       <div>
         <h2>Then read what’s inside</h2>
-        <p>For someone with multiple sclerosis, the question at every scan is what has changed. Our software has answered it in routine care for more than 19,000 patients over ten years.</p>
-        <p>It also picks out who needs a contrast injection, so that the others can skip it.</p>
-        <p class="refs"><a href="https://doi.org/10.3389/fmed.2022.797586">Frontiers in Medicine, 2022</a></p>
+        <p>This is a real patient’s brain, scanned before surgery and anonymized. Something is wrong on the left of the picture, and it is easy to miss.</p>
+        <p>I work on software that finds it and marks out each part. Keep scrolling to see them.</p>
+        <p class="refs"><a href="https://doi.org/10.1088/1361-6560/ac9449">Physics in Medicine &amp; Biology, 2022</a></p>
+      </div>
+    </div>
+
+    <div class="note short" data-step="swelling">
+      <div>
+        <h2>First, the swelling</h2>
+        <p>Fluid leaks into the brain around a tumor. Cancer cells often hide in this area too, well past the edge a surgeon can see.</p>
+      </div>
+    </div>
+
+    <div class="note short" data-step="rim">
+      <div>
+        <h2>Then the active tumor</h2>
+        <p>Eight millimeters further back, a ring lights up. The patient was given a contrast dye, and it leaks out where the tumor has damaged the blood vessels.</p>
+      </div>
+    </div>
+
+    <div class="note" data-step="core">
+      <div>
+        <h2>And the dead core</h2>
+        <p>The middle stays dark. The tumor grew faster than its blood supply, and the tissue there is mostly dead. This is glioblastoma, the most common and most aggressive cancer that starts in the adult brain.</p>
+        <p>The outlines are real. Software drafted them and neuroradiologists corrected them, for a public dataset I co-authored.</p>
+        <p class="refs"><a href="https://doi.org/10.1002/mp.14556">Medical Physics, 2020</a> <a href="https://doi.org/10.7937/9j41-7d44">Dataset</a></p>
       </div>
     </div>
 
     <div class="note" data-step="slide">
       <div>
         <h2>Now look closer</h2>
-        <p>This is a real glioblastoma, about 3 by 4 millimeters, stained and scanned at half a micron per pixel.</p>
+        <p>This is a piece of glioblastoma from another patient, about 3 by 4 millimeters, stained and scanned at half a micron per pixel.</p>
         <p>From 2023 to 2026 I worked on slides like it at Indiana University, where I built the path from scanner to model: ingestion, conversion, anonymization and quality control.</p>
       </div>
     </div>
@@ -94,11 +121,19 @@ import { profile } from '../data/profile'
   .head canvas { opacity: 0; }
   .head.live canvas { opacity: 1; }
   .head.live img { visibility: hidden; }
+  .labels { position: absolute; inset: 0; pointer-events: none; font-size: 0.9375rem; line-height: 1.2; }
+  .labels svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .labels path { fill: none; stroke: var(--ink); stroke-width: 1.25; vector-effect: non-scaling-stroke; marker-end: url(#dot); opacity: 0; }
+  .labels li { position: absolute; left: 7%; opacity: 0; font-weight: 540; text-align: right; }
+  .labels li:nth-child(1) { top: 20%; }
+  .labels li:nth-child(2) { top: 52%; }
+  .labels li:nth-child(3) { top: 37%; }
   .field { inset: 1% auto auto 5%; width: 90%; height: 90%; border-radius: 50%; overflow: hidden; opacity: 0; pointer-events: none; }
 
   .notes { position: relative; z-index: 2; margin-top: calc(-1 * var(--view)); padding: 0 var(--gutter); pointer-events: none; }
   .notes a, .notes button, .notes p, .notes h2 { pointer-events: auto; }
   .note { min-height: 150svh; display: flex; align-items: center; }
+  .note.short { min-height: 110svh; }
   .note > div { max-width: min(27rem, 34vw); }
   .note p { margin-top: 1.1rem; }
   .refs { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; }
@@ -137,6 +172,8 @@ import { profile } from '../data/profile'
     /* A band of page colour, so the text stays readable as it passes over the head. */
     .claim, .note > .who { background: var(--glass); box-shadow: 0 0 0 100vmax var(--glass); clip-path: inset(-1rem -100vmax); }
     .specimen .scale { bottom: -1.5rem; }
+    .labels { font-size: 0.8125rem; }
+    .labels li { left: 0; max-width: 19%; text-align: left; }
   }
 </style>
 

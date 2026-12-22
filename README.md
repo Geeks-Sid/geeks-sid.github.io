@@ -60,6 +60,7 @@ This creates a Markdown file in `src/content/blog/`. Posts start as drafts, whic
 ## The scan and the slide
 
 - **Head:** the ICBM 2009a T1 template from the McConnell Brain Imaging Centre, McGill University. Its notice is in `public/volume/LICENSE.txt` and must stay with the data.
+- **Tumor:** patient W5 of the Ivy Glioblastoma Atlas Project, a contrast MRI (T1-Gd) with the outlines from the University of Pennsylvania. From [Pati et al., 2020](https://doi.org/10.7937/9j41-7d44), CC BY 3.0, so the credit in the footer must stay. The scan was turned and moved to line up with the head, never stretched, then smoothed.
 - **Slide:** a glioblastoma, TCGA-06-1087-01Z-00-DX2, from the [NCI Genomic Data Commons](https://portal.gdc.cancer.gov/files/dd43c813-8113-4adb-8a35-d30ef7530199) (open access). The background was cleaned.
 
-`scripts/assets/pack_volume.py` and `scripts/assets/tile_slide.py` rebuild both from the original files.
+`pack_volume.py`, `pack_tumor.py` and `tile_slide.py` in `scripts/assets/` rebuild them from the original files. What each scroll step shows is set in `STEPS` in `src/scripts/stage.ts`. If you move the cut, check that the label points (`PINS` in `src/scripts/head.ts`) still land in the right part.

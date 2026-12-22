@@ -6,13 +6,18 @@ type Head = Awaited<ReturnType<typeof createHead>>
 type Viewer = ReturnType<typeof openSlide>
 
 /** What the specimen looks like when each note is in the middle of the screen. */
+const HEAD = { shift: 0, lean: 0, peel: 0, slice: 0, yaw: -0.62, patient: 0, swelling: 0, rim: 0, core: 0, slide: 0, zoom: 0 }
+const BRAIN = { ...HEAD, shift: 1, peel: 1, yaw: -0.95 }
+// The cut moves back through one patient's tumor: 30, 22, then 16 mm in front of the middle of the head.
+const INSIDE = { ...BRAIN, lean: 0.28, slice: 0.659, yaw: -0.36, patient: 1 }
+const SWELLING = { ...INSIDE, swelling: 1 }
+const RIM = { ...SWELLING, slice: 0.75, rim: 1 }
+const CORE = { ...RIM, slice: 0.818, core: 1 }
 const STEPS = {
-  head:   { shift: 0, peel: 0, slice: 0, yaw: -0.62, slide: 0, zoom: 0 },
-  brain:  { shift: 1, peel: 1, slice: 0, yaw: -0.95, slide: 0, zoom: 0 },
-  inside: { shift: 1, peel: 1, slice: 0.62, yaw: -0.42, slide: 0, zoom: 0 },
-  slide:  { shift: 1, peel: 1, slice: 0.62, yaw: -0.42, slide: 1, zoom: 0 },
-  region: { shift: 1, peel: 1, slice: 0.62, yaw: -0.42, slide: 1, zoom: 0.52 },
-  cells:  { shift: 1, peel: 1, slice: 0.62, yaw: -0.42, slide: 1, zoom: 1 },
+  head: HEAD, brain: BRAIN, inside: INSIDE, swelling: SWELLING, rim: RIM, core: CORE,
+  slide:  { ...CORE, slide: 1 },
+  region: { ...CORE, slide: 1, zoom: 0.52 },
+  cells:  { ...CORE, slide: 1, zoom: 1 },
 }
 type State = typeof STEPS.head & { spin: number }
 
@@ -23,6 +28,7 @@ const END = { x: 0.393, y: 0.7525, w: 0.082 } // a vessel among tumour nuclei
 const stage = document.querySelector<HTMLElement>('.stage')!
 const $ = <T extends HTMLElement>(s: string) => stage.querySelector<T>(s)!
 const specimen = $('.specimen'), headBox = $('.head'), canvas = $<HTMLCanvasElement>('.head canvas'), field = $('.field')
+const labels = [...stage.querySelectorAll<HTMLElement>('.labels li')], lines = [...stage.querySelectorAll<SVGPathElement>('.labels path')]
 const notes = [...stage.querySelectorAll<HTMLElement>('.note')]
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
@@ -30,6 +36,7 @@ const now: State = { ...STEPS.head, spin: 0 }
 const turn = { yaw: 0, pitch: 0, at: 0 } // added by dragging, at this scroll position
 const look = { yaw: 0, pitch: 0 } // added by the pointer passing by
 let head: Head | undefined, viewer: Viewer | undefined, aim: typeof aimSlide | undefined
+let patient = false, loadingPatient = false
 let side = 0, frame = 0, last = 0, asked = 0, slow = 0
 let quality = Math.min(devicePixelRatio, 1.5)
 let settle: ReturnType<typeof setTimeout> | undefined
@@ -58,6 +65,20 @@ export function setScale(el: HTMLElement, micronsPerPx: number) {
   el.querySelector('span')!.textContent = um >= 1e4 ? `${um / 1e4} cm` : um >= 1e3 ? `${um / 1e3} mm` : `${um} µm`
 }
 
+/** Draws a line from each label to its part of the tumor. */
+function point() {
+  const at = head!.pins(now.slice)
+  const facing = Math.cos(now.yaw + turn.yaw * now.spin + look.yaw) // the cut can be dragged out of sight
+  for (const [i, on] of [now.swelling, now.rim, now.core].entries()) {
+    const seen = Math.min(Math.max(on * 3 - 2, 0), 1) * Math.min(Math.max(facing * 4 - 1, 0), 1)
+    labels[i].style.opacity = lines[i].style.opacity = String(seen)
+    if (!seen) continue
+    const x = (labels[i].offsetLeft + labels[i].offsetWidth) / side * 100 + 1.2, y = (labels[i].offsetTop + labels[i].offsetHeight / 2) / side * 100
+    const [px, py] = at[i].map((v) => v * 100)
+    lines[i].setAttribute('d', `M${x} ${y}L${px} ${py}`)
+  }
+}
+
 function paint(ratio: number, steps: number) {
   specimen.style.setProperty('--shift', now.shift.toFixed(4))
   const s = now.slide
@@ -66,7 +87,7 @@ function paint(ratio: number, steps: number) {
   field.style.opacity = String(Math.max(s * 1.8 - 0.8, 0))
   field.style.scale = String(0.7 + 0.3 * s)
 
-  let umPerPx = (HEAD_MM * 1000) / side
+  let umPerPx = (HEAD_MM * 1000) / side / (1 + now.lean)
   if (s > 0.5) {
     const w = START.w * (END.w / START.w) ** now.zoom
     const k = (START.w - w) / (START.w - END.w)
@@ -77,8 +98,9 @@ function paint(ratio: number, steps: number) {
 
   if (head && s < 0.56) {
     head.resize(side, ratio)
-    head.draw({ peel: now.peel, slice: now.slice, yaw: now.yaw + turn.yaw * now.spin + look.yaw, pitch: 0.13 + turn.pitch * now.spin + look.pitch, steps })
+    head.draw({ peel: now.peel, slice: now.slice, yaw: now.yaw + turn.yaw * now.spin + look.yaw, pitch: 0.13 + turn.pitch * now.spin + look.pitch, lean: now.lean, patient: now.patient, marks: [now.swelling, now.rim, now.core], steps })
     headBox.classList.add('live')
+    point()
   }
 }
 
@@ -90,6 +112,8 @@ function tick(time: number) {
   const to: State = { ...goal(), spin: Math.max(1 - Math.abs(scrollY - turn.at) / (innerHeight * 0.6), 0) }
   // The head stays until there is a slide to take its place.
   if (!viewer?.isOpen()) to.slide = to.zoom = 0
+  // And the healthy template stays until there is a patient.
+  if (!patient) to.patient = to.swelling = to.rim = to.core = 0
   const rate = calm.matches ? 1 : 1 - Math.exp(-dt / 110)
   let moving = false
   for (const k of Object.keys(now) as (keyof State)[]) {
@@ -116,6 +140,18 @@ function wake() {
   frame = requestAnimationFrame(tick)
 }
 
+async function loadPatient() {
+  if (loadingPatient || !head) return
+  loadingPatient = true
+  try {
+    await head.addPatient()
+    patient = true
+    wake()
+  } catch {
+    setTimeout(() => { loadingPatient = false }, 3000) // then the next scroll tries again
+  }
+}
+
 let loadingSlide = false
 async function loadSlide() {
   if (loadingSlide) return
@@ -134,6 +170,7 @@ new ResizeObserver(() => { side = specimen.clientWidth; wake() }).observe(specim
 addEventListener('scroll', () => {
   const r = stage.getBoundingClientRect()
   if (r.bottom < 0) return
+  loadPatient()
   if (r.top < -innerHeight * 0.4) loadSlide()
   wake()
 }, { passive: true })
@@ -207,6 +244,7 @@ const start = async () => {
     head = await createHead(canvas)
     canvas.addEventListener('webglcontextrestored', wake) // phones drop it to save memory
     wake()
+    if (scrollY) loadPatient() // reloaded halfway down the page
   } catch (e) {
     console.warn('The head stays a still image:', e)
   }
