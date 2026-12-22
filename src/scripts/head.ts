@@ -1,62 +1,42 @@
-import {
-  BackSide, BoxGeometry, Data3DTexture, GLSL3, LinearFilter, LinearMipmapLinearFilter,
-  Mesh, PerspectiveCamera, RedFormat, RGBAFormat, Scene, ShaderMaterial, Vector3, WebGLRenderer,
-} from 'three'
+import { unpack, type Atlas } from './volume'
 
-// Volumes are 8-bit, stored as a grid of axial slices in one WebP.
-const T1 = { url: '/volume/t1.webp', size: [197, 233, 189], cols: 15 } as const
-const DIST = { url: '/volume/brain-distance.webp', size: [98, 116, 94], cols: 11 } as const
+type Vec3 = readonly [number, number, number]
 
+const T1 = { url: '/volume/t1.avif', size: [197, 233, 189], cols: 15 } as const
+const DIST = { url: '/volume/brain-distance.avif', size: [98, 116, 94], cols: 11 } as const
 // One patient's scan and the outlines of the tumor, printed by scripts/assets/pack_tumor.py.
 // `at` is the corner of the box in the template, in mm.
-const CASE = { url: '/volume/case-t1c.webp', size: [146, 180, 136], cols: 13, at: [25, 28, 14] } as const
-const CASE_DIST = { url: '/volume/case-distance.webp', size: [73, 90, 68], cols: 10 } as const
-const OUTLINES = { url: '/volume/case-outlines.webp', size: [90, 97, 94], cols: 11, at: [81, 72, 51] } as const
-
-interface Atlas { url: string; size: readonly [number, number, number]; cols: number }
+const CASE = { url: '/volume/case-t1c.avif', size: [146, 180, 136], cols: 13, at: [25, 28, 14] } as const
+const CASE_DIST = { url: '/volume/case-distance.avif', size: [73, 90, 68], cols: 10 } as const
+const OUTLINES = { url: '/volume/case-outlines.avif', size: [90, 97, 94], cols: 11, at: [81, 72, 51], colour: true } as const
 
 /** Middle of a box, measured from the middle of the template. */
-const middle = ({ size, at }: typeof CASE | typeof OUTLINES) => new Vector3(...at).addScaledVector(new Vector3(...size), 0.5).addScaledVector(new Vector3(...T1.size), -0.5)
+const middle = ({ size, at }: { size: Vec3; at: Vec3 }) => size.map((s, i) => at[i] + s / 2 - T1.size[i] / 2)
 
-async function loadVolume({ url, size: [X, Y, Z], cols }: Atlas, mipmaps: boolean, colour = false) {
-  const res = await fetch(url)
-  if (!res.ok) throw new Error(`${url}: ${res.status}`)
-  const bmp = await createImageBitmap(await res.blob())
-  const canvas = document.createElement('canvas')
-  canvas.width = bmp.width
-  canvas.height = bmp.height
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
-  ctx.drawImage(bmp, 0, 0)
-  bmp.close()
-  const data = new Uint8Array(X * Y * Z * (colour ? 4 : 1))
-  for (let z = 0, i = 0; z < Z; z++) {
-    const px = ctx.getImageData((z % cols) * X, Math.floor(z / cols) * Y, X, Y).data
-    for (let p = 0; p < px.length; p += colour ? 1 : 4) data[i++] = px[p]
-  }
-  const tex = new Data3DTexture(data, X, Y, Z)
-  tex.format = colour ? RGBAFormat : RedFormat
-  tex.magFilter = LinearFilter
-  tex.minFilter = mipmaps ? LinearMipmapLinearFilter : LinearFilter
-  tex.generateMipmaps = mipmaps
-  tex.unpackAlignment = 1 // slice widths are not multiples of 4
-  tex.needsUpdate = true
-  return tex
+/** Unpacks a scan in a worker of its own. */
+function load(atlas: Atlas) {
+  if (typeof OffscreenCanvas === 'undefined') return unpack(atlas)
+  return new Promise<Uint8Array>((resolve, reject) => {
+    const worker = new Worker(new URL('./volume.ts', import.meta.url), { type: 'module' })
+    const done = (f: () => void) => { worker.terminate(); f() }
+    worker.onmessage = ({ data }) => done(() => typeof data === 'string' ? reject(new Error(data)) : resolve(data))
+    worker.onerror = (e) => done(() => reject(new Error(e.message || 'The worker did not start')))
+    worker.postMessage(atlas)
+  })
 }
 
-const vertexShader = /* glsl */ `
-out vec3 vPos;
-void main() {
-  vPos = position;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}`
+// One triangle that covers the canvas. The fragment shader finds the ray for each pixel.
+const vertexShader = `#version 300 es
+void main() { gl_Position = vec4(vec2[3](vec2(-1, -1), vec2(3, -1), vec2(-1, 3))[gl_VertexID], 0, 1); }`
 
 // Front-to-back volume rendering of the T1 scan. A second volume holds the distance to the
 // brain surface in mm; "peel" lowers the distance that is kept, which removes scalp, then skull.
-const fragmentShader = /* glsl */ `
+const fragmentShader = /* glsl */ `#version 300 es
 precision highp float;
 precision highp sampler3D;
-in vec3 vPos;
 out vec4 outColor;
+uniform mat3 uBack;
+uniform float uPixels, uTan;
 uniform sampler3D uT1, uDist, uCaseT1, uCaseDist, uOutlines;
 uniform vec3 uSize, uEye, uLight, uFill, uCaseSize, uCaseAt, uOutlinesSize, uOutlinesAt, uMarks;
 uniform float uPeel, uSlice, uSteps, uCase;
@@ -136,7 +116,7 @@ vec3 annotate(vec3 grey, vec3 p) {
 }
 
 void main() {
-  vec3 dir = normalize(vPos - uEye);
+  vec3 dir = normalize(uBack * vec3((gl_FragCoord.xy / uPixels * 2.0 - 1.0) * uTan, -1.0));
   vec3 inv = 1.0 / dir;
   vec3 a = (-0.5 * uSize - uEye) * inv, b = (0.5 * uSize - uEye) * inv;
   vec3 lo = min(a, b), hi = max(a, b);
@@ -189,35 +169,90 @@ const PINS = [
 const cutAt = (slice: number) => slice > 0 ? 88 - 88 * slice : 120 // mm in front of the scan centre
 const ease = (a: number, b: number, x: number) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t) }
 
+const CAMERA = 640 // mm from the middle of the head
+const HALF_VIEW = Math.tan(11.1 * Math.PI / 180)
+
 interface View { peel: number; slice?: number; patient?: number; marks?: number[]; yaw: number; pitch: number; steps?: number; lean?: number }
 
-export async function createHead(canvas: HTMLCanvasElement) {
-  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: 'high-performance' })
-  const [t1, dist] = await Promise.all([loadVolume(T1, true), loadVolume(DIST, false)])
-  const size = new Vector3(...T1.size)
-  const material = new ShaderMaterial({
-    glslVersion: GLSL3, vertexShader, fragmentShader, side: BackSide, transparent: true, premultipliedAlpha: true, depthTest: false,
-    uniforms: {
-      uT1: { value: t1 }, uDist: { value: dist }, uSize: { value: size }, uEye: { value: new Vector3() },
-      uLight: { value: new Vector3() }, uFill: { value: new Vector3() }, uPeel: { value: 0 }, uSlice: { value: 120 }, uSteps: { value: 420 },
-      uCaseT1: { value: null }, uCaseDist: { value: null }, uOutlines: { value: null }, uCase: { value: 0 },
-      uCaseSize: { value: new Vector3(...CASE.size) }, uCaseAt: { value: middle(CASE) },
-      uOutlinesSize: { value: new Vector3(...OUTLINES.size) }, uOutlinesAt: { value: middle(OUTLINES) },
-      uMarks: { value: new Vector3() },
-    },
+/** Draws the head on a canvas. `redraw` is called when the browser gives back graphics memory it had taken away. */
+export async function createHead(canvas: HTMLCanvasElement, redraw: () => void) {
+  const gl = canvas.getContext('webgl2', { antialias: false, depth: false, powerPreference: 'high-performance' })!
+  if (!gl) throw new Error('No WebGL 2')
+  let program: WebGLProgram, ready = false
+  const at: Record<string, WebGLUniformLocation | null> = {}
+  const shown: [Atlas, number, boolean][] = []
+
+  async function build() {
+    program = gl.createProgram()!
+    for (const [type, source] of [[gl.VERTEX_SHADER, vertexShader], [gl.FRAGMENT_SHADER, fragmentShader]] as const) {
+      const shader = gl.createShader(type)!
+      gl.shaderSource(shader, source)
+      gl.compileShader(shader)
+      gl.attachShader(program, shader)
+    }
+    gl.linkProgram(program)
+    // Let the browser compile on the side where it can.
+    const side = gl.getExtension('KHR_parallel_shader_compile')
+    while (side && !gl.isContextLost() && !gl.getProgramParameter(program, side.COMPLETION_STATUS_KHR)) await new Promise((r) => setTimeout(r, 8))
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(program) || 'The shader did not compile')
+    gl.useProgram(program)
+    for (let i = 0; i < gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS); i++) {
+      const { name } = gl.getActiveUniform(program, i)!
+      at[name] = gl.getUniformLocation(program, name)
+    }
+    for (const [i, name] of ['uT1', 'uDist', 'uCaseT1', 'uCaseDist', 'uOutlines'].entries()) gl.uniform1i(at[name], i)
+    for (const i of [2, 3, 4]) upload(new Uint8Array(1), { url: '', size: [1, 1, 1], cols: 1 }, i, false) // until the patient is there
+    gl.uniform3fv(at.uSize, T1.size)
+    gl.uniform3fv(at.uCaseSize, CASE.size)
+    gl.uniform3fv(at.uCaseAt, middle(CASE))
+    gl.uniform3fv(at.uOutlinesSize, OUTLINES.size)
+    gl.uniform3fv(at.uOutlinesAt, middle(OUTLINES))
+  }
+
+  function upload(data: Uint8Array, { size: [X, Y, Z], colour }: Atlas, unit: number, mipmaps: boolean) {
+    gl.activeTexture(gl.TEXTURE0 + unit)
+    gl.bindTexture(gl.TEXTURE_3D, gl.createTexture())
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1) // slice widths are not multiples of 4
+    gl.texImage3D(gl.TEXTURE_3D, 0, colour ? gl.RGBA8 : gl.R8, X, Y, Z, 0, colour ? gl.RGBA : gl.RED, gl.UNSIGNED_BYTE, data)
+    for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, side, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, mipmaps ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR)
+    if (mipmaps) gl.generateMipmap(gl.TEXTURE_3D)
+  }
+
+  /** Loads scans and uploads them together. The last value says whether a scan needs smaller copies, for the soft shadows. */
+  async function add(scans: [Atlas, number, boolean][]) {
+    const data = await Promise.all(scans.map(([atlas]) => load(atlas)))
+    scans.forEach(([atlas, unit, mipmaps], i) => upload(data[i], atlas, unit, mipmaps))
+  }
+
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ready = false })
+  canvas.addEventListener('webglcontextrestored', async () => {
+    try {
+      await Promise.all([build(), add(shown)])
+      ready = true
+      redraw()
+    } catch (e) {
+      console.warn('The head could not be drawn again:', e)
+    }
   })
-  const mesh = new Mesh(new BoxGeometry(size.x, size.y, size.z), material)
-  const scene = new Scene().add(mesh)
-  const camera = new PerspectiveCamera(22.2, 1, 10, 2000)
-  camera.position.set(0, 0, 640)
-  const u = material.uniforms
-  let side0 = 0
+
+  const first: typeof shown = [[T1, 0, true], [DIST, 1, false]]
+  await Promise.all([build(), add(first)])
+  shown.push(...first)
+  ready = true
+
+  // The head turns around z, then leans towards the camera. Rows of the rotation matrix.
+  let turn = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], place = [0, 0, 0], scale = 1
+  /** Turns a direction on screen into one in the scan, whose axes are x = right, y = front, z = up. */
+  const back = (v: number[]) => [0, 1, 2].map((j) => turn[0][j] * v[0] + turn[1][j] * v[1] + turn[2][j] * v[2])
+  const unit = (v: number[]) => { const l = Math.hypot(...v); return v.map((x) => x / l) }
 
   return {
     /** Loads the patient's scan, which `patient` and `marks` then show. */
     async addPatient() {
-      const [scan, distance, outlines] = await Promise.all([loadVolume(CASE, true), loadVolume(CASE_DIST, false), loadVolume(OUTLINES, false, true)])
-      u.uCaseT1.value = scan; u.uCaseDist.value = distance; u.uOutlines.value = outlines
+      const scans: typeof shown = [[CASE, 2, true], [CASE_DIST, 3, false], [OUTLINES, 4, false]]
+      await add(scans)
+      shown.push(...scans)
     },
     /** Where the labels point, as fractions of the canvas from its top left. Call after draw. */
     pins(slice: number) {
@@ -226,36 +261,32 @@ export async function createHead(canvas: HTMLCanvasElement) {
         const i = path.findIndex(([y]) => y <= mm)
         const b = path[i < 0 ? path.length - 1 : i], a = path[Math.max((i < 0 ? path.length : i) - 1, 0)]
         const t = a === b ? 0 : (a[0] - mm) / (a[0] - b[0])
-        const p = mesh.localToWorld(new Vector3(a[1] + (b[1] - a[1]) * t, mm, a[2] + (b[2] - a[2]) * t)).project(camera)
-        return [0.5 + p.x / 2, 0.5 - p.y / 2]
+        const p = [a[1] + (b[1] - a[1]) * t, mm, a[2] + (b[2] - a[2]) * t]
+        const [x, y, z] = turn.map((row, i) => row[0] * p[0] + row[1] * p[1] + row[2] * p[2] + place[i])
+        const depth = (CAMERA - z) * HALF_VIEW / scale
+        return [0.5 + x / depth / 2, 0.5 - y / depth / 2]
       })
     },
-    resize(side: number, ratio: number) {
-      if (side === side0 && ratio === renderer.getPixelRatio()) return
-      side0 = side
-      renderer.setPixelRatio(ratio)
-      renderer.setSize(side, side, false)
-    },
-    draw({ peel, yaw, pitch, slice = 0, patient = 0, marks = [0, 0, 0], lean = 0, steps = 420 }: View) {
-      camera.zoom = 1 + lean
-      camera.updateProjectionMatrix()
-      mesh.position.set(64 * lean, -32 * lean, 0) // to the right, which leaves room for the labels
-      // Scan axes are x = right, y = front, z = up. Stand the head up facing the camera, then turn it.
-      mesh.rotation.set(-Math.PI / 2 + pitch, 0, yaw + Math.PI, 'XYZ')
-      mesh.updateMatrixWorld()
-      mesh.worldToLocal(u.uEye.value.copy(camera.position))
-      const back = mesh.quaternion.clone().invert()
-      u.uLight.value.set(-0.62, 0.62, 0.55).applyQuaternion(back).normalize()
-      u.uFill.value.set(0.8, 0.1, 0.5).applyQuaternion(back).normalize()
-      u.uPeel.value = peel
-      u.uSlice.value = cutAt(slice)
-      u.uCase.value = ease(0.45, 1, patient) // the cut opens first, then the patient takes the template's place
-      u.uMarks.value.fromArray(marks)
-      u.uSteps.value = steps
-      renderer.render(scene, camera)
-    },
-    dispose() {
-      t1.dispose(); dist.dispose(); material.dispose(); mesh.geometry.dispose(); renderer.dispose()
+    draw({ peel, yaw, pitch, slice = 0, patient = 0, marks = [0, 0, 0], lean = 0, steps = 420 }: View, pixels: number) {
+      if (!ready) return
+      if (canvas.width !== pixels) canvas.width = canvas.height = pixels
+      const [s, c, S, C] = [Math.sin(yaw + Math.PI), Math.cos(yaw + Math.PI), Math.sin(pitch - Math.PI / 2), Math.cos(pitch - Math.PI / 2)]
+      turn = [[c, -s, 0], [C * s, C * c, -S], [S * s, S * c, C]]
+      place = [64 * lean, -32 * lean, 0] // to the right, which leaves room for the labels
+      scale = 1 + lean
+      gl.viewport(0, 0, pixels, pixels)
+      gl.uniformMatrix3fv(at.uBack, false, turn.flat())
+      gl.uniform1f(at.uPixels, pixels)
+      gl.uniform1f(at.uTan, HALF_VIEW / scale)
+      gl.uniform3fv(at.uEye, back([-place[0], -place[1], CAMERA - place[2]]))
+      gl.uniform3fv(at.uLight, unit(back([-0.62, 0.62, 0.55])))
+      gl.uniform3fv(at.uFill, unit(back([0.8, 0.1, 0.5])))
+      gl.uniform1f(at.uPeel, peel)
+      gl.uniform1f(at.uSlice, cutAt(slice))
+      gl.uniform1f(at.uCase, ease(0.45, 1, patient)) // the cut opens first, then the patient takes the template's place
+      gl.uniform3fv(at.uMarks, marks)
+      gl.uniform1f(at.uSteps, steps)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
     },
   }
 }

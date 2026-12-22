@@ -1,16 +1,17 @@
 ---
-import '@fontsource-variable/mona-sans/wdth.css'
+import '@fontsource-variable/mona-sans/wght.css'
+import font from '@fontsource-variable/mona-sans/files/mona-sans-latin-wght-normal.woff2?url'
 import '../styles/global.css'
 import { profile } from '../data/profile'
 import { posts } from '../data/posts'
 
-interface Props { title?: string; description?: string; home?: boolean; noindex?: boolean }
-const { title, description = profile.description, home = false, noindex = false } = Astro.props
+interface Props { title?: string; description?: string; home?: boolean; noindex?: boolean; image?: string }
+const { title, description = profile.description, home = false, noindex = false, image = '/og.png' } = Astro.props
 const heading = title ? `${title} | ${profile.name}` : `${profile.name}, AI for medical imaging`
 const url = new URL(Astro.url.pathname, Astro.site)
 const nav = [
   ['Research', '/#research'], ['Papers', '/#papers'], ['Software', '/#software'], ['Experience', '/#experience'],
-  ...((await posts()).length ? [['Writing', '/blog/']] : []),
+  ...((await posts()).length ? [['Blog', '/blog/']] : []),
   ['CV', '/cv/'],
 ]
 const person = {
@@ -26,6 +27,7 @@ const person = {
     <title>{heading}</title>
     <meta name="description" content={description} />
     {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={url} />}
+    <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="alternate" type="application/rss+xml" title={profile.name} href="/rss.xml" />
     <link rel="sitemap" href="/sitemap-index.xml" />
@@ -34,7 +36,7 @@ const person = {
     <meta property="og:title" content={heading} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={url} />
-    <meta property="og:image" content={new URL('/og.png', Astro.site)} />
+    <meta property="og:image" content={new URL(image, Astro.site)} />
     <meta name="twitter:card" content="summary_large_image" />
     {home && <script type="application/ld+json" set:html={JSON.stringify(person)} is:inline />}
     <slot name="head" />
@@ -55,7 +57,7 @@ const person = {
         Head: ICBM 2009a template, © 1993–2004 Louis Collins, McConnell Brain Imaging Centre, McGill University (<a href="/volume/LICENSE.txt">licence</a>).
         Tumor: Ivy GAP patient W5, scan and expert outlines by <a href="https://doi.org/10.7937/9j41-7d44">Pati et al., 2020</a> (<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>), aligned to the head, smoothed and recolored.
         Slide: TCGA-06-1087, glioblastoma, <a href="https://portal.gdc.cancer.gov/files/dd43c813-8113-4adb-8a35-d30ef7530199">NCI Genomic Data Commons</a>, background cleaned.
-        Drawn with three.js and OpenSeadragon.
+        Slide viewer: OpenSeadragon.
       </p>
     </footer>
   </body>
@@ -73,7 +75,7 @@ const person = {
   .nav.home.named .nav-name, .nav.home .nav-name:focus-visible { opacity: 1; }
   .nav nav { display: flex; gap: clamp(0.9rem, 2.2vw, 2rem); font-size: 0.975rem; overflow-x: auto; scrollbar-width: none; }
   footer { padding: clamp(5rem, 12vw, 10rem) var(--gutter) 2.5rem; }
-  .reach { font-size: clamp(1.4rem, 5vw, 4.25rem); font-weight: 540; font-stretch: 108%; letter-spacing: -0.035em; line-height: 1.1; }
+  .reach { font-size: clamp(1.4rem, 5vw, 4.25rem); font-weight: 540; letter-spacing: -0.035em; line-height: 1.1; }
   .reach a { color: var(--ink); text-decoration: none; }
   .reach a:hover { color: var(--eosin); }
   footer ul { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; margin: 1.75rem 0 4rem; }
@@ -81,6 +83,7 @@ const person = {
   @media (max-width: 48rem) {
     /* The name is the headline on the home page, so phones get the room for links. */
     .nav.home .nav-name { display: none; }
+    .nav.home nav { font-size: clamp(0.8rem, 3.6vw, 0.9375rem); gap: clamp(0.5rem, 2.6vw, 1.5rem); }
     .nav { gap: 1rem; }
     .nav nav { font-size: 0.9375rem; gap: clamp(0.7rem, 3.4vw, 1.5rem); }
     .nav nav a { padding: 0.5rem 0; }

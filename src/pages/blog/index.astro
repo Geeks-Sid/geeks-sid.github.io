@@ -1,20 +1,70 @@
 ---
+import { Image } from 'astro:assets'
 import Base from '../../layouts/Base.astro'
-import { posts } from '../../data/posts'
-const list = await posts()
-if (!list.length) return Astro.redirect('/')
+import { month, posts, series } from '../../data/posts'
+
+const papers = await series()
+const others = (await posts()).filter((p) => !p.data.paper)
+if (!papers.length && !others.length) return Astro.redirect('/')
+const years = [...new Set(papers.map((p) => p.data.paper!.date.slice(0, 4)))]
 const day = (d: Date) => d.toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' })
 ---
-<Base title="Writing">
+<Base title="Blog" description="Two papers a year that changed medical AI, explained in plain words.">
   <section class="band">
-    <h1 style="font-size:clamp(2.5rem,7vw,6rem);letter-spacing:-0.04em">Writing</h1>
-    <ol class="rows">
-      {list.map((p) => (
-        <li>
-          <time class="soft" datetime={p.data.date.toISOString()}>{day(p.data.date)}</time>
-          <div><h3><a href={`/blog/${p.id}/`}>{p.data.title}</a>{p.data.draft && ' (draft)'}</h3><p class="soft">{p.data.summary}</p></div>
-        </li>
-      ))}
-    </ol>
+    <h1>Blog</h1>
+    {papers.length > 0 && <p class="lede">Two papers a year that changed how computers read medical pictures. Each one left a question, and the next one took it up. Written in December 2026, looking back.</p>}
+
+    {years.map((year) => (
+      <section class="year" aria-labelledby={`y${year}`}>
+        <h2 id={`y${year}`}>{year}</h2>
+        <ol>
+          {papers.filter((p) => p.data.paper!.date.startsWith(year)).map((p) => (
+            <li>
+              <a class="post" href={`/blog/${p.id}/`}>
+                {p.data.image && <Image src={p.data.image} alt="" widths={[360, 640]} sizes="(max-width: 48rem) 90vw, 20rem" loading={year === years[0] ? 'eager' : 'lazy'} />}
+                <div>
+                  <h3>{p.data.title}</h3>
+                  <p>{p.data.summary}</p>
+                  <p class="soft">{p.data.paper!.venue}, {month(p.data.paper!.date)}</p>
+                </div>
+              </a>
+              {p.data.question && <p class="next">{p.data.question}</p>}
+            </li>
+          ))}
+        </ol>
+      </section>
+    ))}
+
+    {others.length > 0 && (
+      <ol class="rows">
+        {others.map((p) => (
+          <li>
+            <time class="soft" datetime={p.data.date.toISOString()}>{day(p.data.date)}</time>
+            <div><h3><a href={`/blog/${p.id}/`}>{p.data.title}</a>{p.data.draft && ' (draft)'}</h3><p class="soft">{p.data.summary}</p></div>
+          </li>
+        ))}
+      </ol>
+    )}
   </section>
 </Base>
+
+<style>
+  h1 { font-size: clamp(2.5rem, 7vw, 6rem); letter-spacing: -0.04em; margin-bottom: 1.25rem; }
+  .lede { margin-bottom: clamp(2.5rem, 6vw, 4.5rem); }
+  .year { display: grid; grid-template-columns: minmax(7rem, 1fr) 4fr; gap: 1.25rem 2.5rem; border-top: 1px solid var(--rule); }
+  .year h2 { font-size: 1.75rem; padding-top: 1.75rem; }
+  .post { display: grid; grid-template-columns: 20rem 1fr; gap: 1.25rem 2.5rem; align-items: center; padding: 1.75rem 0; color: inherit; text-decoration: none; }
+  .post img { width: 100%; height: auto; }
+  .post h3 { font-size: clamp(1.4rem, 2.2vw, 1.9rem); letter-spacing: -0.025em; line-height: 1.15; margin-bottom: 0.5rem; }
+  .post:hover h3 { color: var(--eosin); }
+  .post .soft { margin-top: 0.5rem; font-size: 0.9375rem; }
+  /* The open question hangs on a line that runs from one paper to the next. */
+  .next { max-width: 38rem; margin-left: 1.5rem; padding: 0.75rem 0 0.75rem 1.5rem; border-left: 2px solid var(--eosin); color: var(--stain); font-weight: 520; }
+  .year li:last-child .next { margin-bottom: 1.75rem; }
+  @media (max-width: 64rem) { .post { grid-template-columns: 14rem 1fr; } }
+  @media (max-width: 48rem) {
+    .year, .post { grid-template-columns: 1fr; }
+    .year { gap: 0; }
+    .next { margin-left: 0; }
+  }
+</style>

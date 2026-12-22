@@ -185,4 +185,12 @@ export const reviewing = [
   'Frontiers in Medicine', 'IET Image Processing',
 ]
 
+/** The order of papers on the CV. */
+export const groups = [
+  { title: 'Journal papers', type: 'journal' }, { title: 'Conference papers', type: 'conference' }, { title: 'Preprints', type: 'preprint' },
+  { title: 'Abstracts', type: 'abstract' }, { title: 'Datasets', type: 'dataset' }, { title: 'Other', type: 'other' },
+]
+
+export const cvFile = '/Siddhesh-Thakur-CV.pdf'
+
 export const chapter = 'S. Malec, S. You, S. Kachole, S. Adap, A. Toth, S. Innani, S. Thakur, S. Bakas. Overview of Digital and Computational Pathology. Handbook of Medical Computer Vision, Springer, expected 2027.'

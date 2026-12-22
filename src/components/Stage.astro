@@ -1,5 +1,5 @@
 ---
-import { profile } from '../data/profile'
+import { cvFile, profile } from '../data/profile'
 ---
 <section class="stage" id="research" aria-label="Research">
   <h1>Siddhesh <span>Thakur</span></h1>
@@ -7,7 +7,10 @@ import { profile } from '../data/profile'
   <div class="bench" aria-hidden="true">
     <div class="specimen">
       <div class="head">
-        <img src="/volume/poster.webp" alt="" width="900" height="900" fetchpriority="high" />
+        <picture>
+          <source srcset="/volume/poster.avif" type="image/avif" />
+          <img src="/volume/poster.webp" alt="" width="900" height="900" fetchpriority="high" />
+        </picture>
         <canvas></canvas>
         <div class="labels">
           <svg viewBox="0 0 100 100"><marker id="dot" viewBox="-1 -1 2 2" markerWidth="1.1" markerHeight="1.1" markerUnits="userSpaceOnUse"><circle r="1" fill="#fff" /></marker><path /><path /><path /></svg>
@@ -24,7 +27,7 @@ import { profile } from '../data/profile'
       <p class="claim">I build AI that reads medical images, from a whole head down to a single cell.</p>
       <div class="who">
         <p>{profile.role}, {profile.org}</p>
-        <ul>{profile.links.slice(0, 3).map((l) => <li><a href={l.url} rel="me">{l.label}</a></li>)}<li><a href={`mailto:${profile.email}`}>Email</a></li></ul>
+        <ul>{profile.links.slice(0, 3).map((l) => <li><a href={l.url} rel="me">{l.label}</a></li>)}<li><a href={`mailto:${profile.email}`}>Email</a></li><li><a href={cvFile} download>Download CV</a></li></ul>
       </div>
     </div>
 
@@ -112,7 +115,7 @@ import { profile } from '../data/profile'
   .stage { position: relative; --view: calc(100svh - var(--nav)); --s: min(var(--view), 58vw); }
   h1 {
     position: absolute; inset: 0.02em 0 auto; z-index: 0; text-align: center; white-space: nowrap;
-    font-size: min(12.1vw, 34svh); font-weight: 600; font-stretch: 100%; letter-spacing: -0.055em; line-height: 1;
+    font-size: min(12.1vw, 34svh); font-weight: 600; letter-spacing: -0.055em; line-height: 1;
   }
   .bench { position: sticky; top: var(--nav); height: var(--view); z-index: 1; overflow: clip; }
   .specimen { position: absolute; width: var(--s); height: var(--s); bottom: 0; left: calc(50% - var(--s) / 2 + var(--shift, 0) * 19vw); touch-action: pan-y; cursor: grab; }

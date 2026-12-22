@@ -97,8 +97,7 @@ function paint(ratio: number, steps: number) {
   setScale($('.scale'), umPerPx)
 
   if (head && s < 0.56) {
-    head.resize(side, ratio)
-    head.draw({ peel: now.peel, slice: now.slice, yaw: now.yaw + turn.yaw * now.spin + look.yaw, pitch: 0.13 + turn.pitch * now.spin + look.pitch, lean: now.lean, patient: now.patient, marks: [now.swelling, now.rim, now.core], steps })
+    head.draw({ peel: now.peel, slice: now.slice, yaw: now.yaw + turn.yaw * now.spin + look.yaw, pitch: 0.13 + turn.pitch * now.spin + look.pitch, lean: now.lean, patient: now.patient, marks: [now.swelling, now.rim, now.core], steps }, Math.round(side * ratio))
     headBox.classList.add('live')
     point()
   }
@@ -237,16 +236,20 @@ document.querySelector('#explore')!.addEventListener('click', async () => {
   }
 })
 
-// The page is complete with the still image. Load the renderer once it has settled.
+// The page is complete with the still image. Load the renderer once it has settled, and only if someone gets to see it.
 const start = async () => {
   try {
     const { createHead } = await import('./head')
-    head = await createHead(canvas)
-    canvas.addEventListener('webglcontextrestored', wake) // phones drop it to save memory
+    head = await createHead(canvas, wake)
     wake()
     if (scrollY) loadPatient() // reloaded halfway down the page
   } catch (e) {
     console.warn('The head stays a still image:', e)
   }
 }
-document.readyState === 'complete' ? start() : addEventListener('load', start, { once: true })
+const near = new IntersectionObserver(([e]) => {
+  if (!e.isIntersecting) return
+  near.disconnect()
+  document.readyState === 'complete' ? start() : addEventListener('load', start, { once: true })
+}, { rootMargin: '50%' })
+near.observe(stage)

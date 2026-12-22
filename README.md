@@ -1,6 +1,6 @@
 # geeks-sid.github.io
 
-Siddhesh Thakur's website. Built with [Astro](https://astro.build), [three.js](https://threejs.org) for the head and [OpenSeadragon](https://openseadragon.github.io) for the pathology slide.
+Siddhesh Thakur's website. Built with [Astro](https://astro.build), a small WebGL renderer for the head (`src/scripts/head.ts`) and [OpenSeadragon](https://openseadragon.github.io) for the pathology slide.
 
 ## Run it
 
@@ -19,7 +19,7 @@ Every push to `main` builds the site and publishes it to GitHub Pages.
 | To change | Edit |
 | --- | --- |
 | Papers and citation counts | `src/data/publications.json` |
-| Jobs, education, grants, awards, talks, software, links | `src/data/profile.ts` (the home page and `/cv` both read it). For a new job, change `role` and `employer` at the top and add the job to `experience` |
+| Jobs, education, grants, awards, talks, software, links | `src/data/profile.ts` (the home page, `/cv` and the CV file all read it). For a new job, change `role` and `employer` at the top and add the job to `experience` |
 | How the timeline opens | `src/components/Timeline.astro` and `src/scripts/timeline.ts` |
 | The text beside the head and the slide | `src/components/Stage.astro` |
 | "Out of the lab, into the clinic" | `src/pages/index.astro` |
@@ -55,7 +55,13 @@ A paper looks like this:
 npm run new:post -- "Post title"
 ```
 
-This creates a Markdown file in `src/content/blog/`. Posts start as drafts, which only `npm run dev` shows. Delete the `draft: true` line to publish. The Writing link appears once there is a published post.
+This creates a Markdown file in `src/content/blog/`. Posts start as drafts, which only `npm run dev` shows. Delete the `draft: true` line to publish. The Blog link appears once there is a published post.
+
+A post with a `paper` in its header joins the series on `/blog/`, in the order of the papers' dates. Its `question` leads to the next post. Copy the header of an existing post, such as `same-wait.md`, and put the picture in `src/content/blog/images/`. `scripts/assets/blog_figures.py` drew the pictures that are there now.
+
+### The CV file
+
+`src/pages/Siddhesh-Thakur-CV.pdf.ts` makes the PDF on every build, from the same data as the CV page. There is no file to update by hand.
 
 ## The scan and the slide
 

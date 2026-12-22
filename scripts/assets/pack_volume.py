@@ -1,6 +1,6 @@
-"""Pack the ICBM 2009a T1 head template into the two WebP slice atlases the hero reads.
+"""Pack the ICBM 2009a T1 head template into the two AVIF slice atlases the hero reads.
 
-    pip install nibabel numpy scipy pillow
+    pip install nibabel numpy scipy 'pillow>=11.3'
     python scripts/assets/pack_volume.py <folder with mni_icbm152_*_sym_09a.nii> public/volume
 
 Data: https://www.bic.mni.mcgill.ca/ServicesAtlases/ICBM152NLin2009 (licence in public/volume/LICENSE.txt)
@@ -56,10 +56,10 @@ def atlas(a, name, quality):
     for z in range(Z):
         y0, x0 = (z // cols) * Y, (z % cols) * X
         im[y0 : y0 + Y, x0 : x0 + X] = (a[:, :, z].T * 255).round().clip(0, 255)
-    path = f"{out}/{name}.webp"
-    Image.fromarray(im).save(path, quality=quality, method=6)
+    path = f"{out}/{name}.avif"
+    Image.fromarray(im).convert("RGB").save(path, quality=quality, speed=2)
     print(name, "size", a.shape, "cols", cols, os.path.getsize(path) // 1024, "KB")
 
 
-atlas(v, "t1", 88)
-atlas(ndi.zoom(d, [(s // 2) / s for s in d.shape], order=1), "brain-distance", 92)
+atlas(v, "t1", 58)
+atlas(ndi.zoom(d, [(s // 2) / s for s in d.shape], order=1), "brain-distance", 65)

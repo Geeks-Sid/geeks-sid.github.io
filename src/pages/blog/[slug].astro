@@ -1,16 +1,78 @@
 ---
+import { Picture } from 'astro:assets'
 import { render } from 'astro:content'
 import Base from '../../layouts/Base.astro'
-import { posts } from '../../data/posts'
+import { month, posts, series } from '../../data/posts'
 
-export const getStaticPaths = async () => (await posts()).map((post) => ({ params: { slug: post.id }, props: { post } }))
-const { post } = Astro.props
+export const getStaticPaths = async () => {
+  const papers = await series()
+  return (await posts()).map((post) => {
+    const at = papers.indexOf(papers.find((p) => p.id === post.id)!)
+    return { params: { slug: post.id }, props: { post, at, count: papers.length, before: papers[at - 1], after: at < 0 ? undefined : papers[at + 1] } }
+  })
+}
+const { post, at, count, before, after } = Astro.props
+const { title, summary, date, draft, paper, image, alt, caption, credit, question } = post.data
 const { Content } = await render(post)
 ---
-<Base title={post.data.title} description={post.data.summary} noindex={post.data.draft}>
+<Base title={title} description={summary} noindex={draft} image={image?.src}>
   <article class="band">
-    <h1 style="font-size:clamp(2.1rem,4.6vw,4rem);letter-spacing:-0.035em;max-width:20ch">{post.data.title}</h1>
-    <p class="soft" style="margin:1rem 0 2.5rem"><time datetime={post.data.date.toISOString()}>{post.data.date.toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' })}</time></p>
+    <header>
+      {paper && <p class="soft">{paper.date.slice(0, 4)}, paper {at + 1} of {count}</p>}
+      <h1>{title}</h1>
+      <p class="lede">{summary}</p>
+    </header>
+
+    {image && (
+      <figure>
+        <Picture src={image} alt={alt} formats={['avif', 'webp']} widths={[480, 800, 1200]} sizes="(max-width: 56rem) 92vw, 52rem" loading="eager" fetchpriority="high" />
+        {caption && (
+          <figcaption class="soft">
+            {caption}
+            {credit.includes('scan') && <> Scan: <a href="https://doi.org/10.7937/9j41-7d44">Pati et al., 2020</a>, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, recolored.</>}
+            {credit.includes('slide') && <> Tissue: <a href="https://portal.gdc.cancer.gov/projects/TCGA-GBM">TCGA, NCI Genomic Data Commons</a>.</>}
+          </figcaption>
+        )}
+      </figure>
+    )}
+
     <div class="prose"><Content /></div>
+
+    {paper && (
+      <aside>
+        <h2>The paper</h2>
+        <p><a href={paper.url}>{paper.title}</a></p>
+        <p class="soft">{paper.by}. {paper.venue}, {month(paper.date)}.</p>
+      </aside>
+    )}
+
+    {after && (
+      <a class="onward" href={`/blog/${after.id}/`}>
+        <span>{question}</span>
+        <strong>Next: {after.data.title}</strong>
+      </a>
+    )}
+    <p class="foot soft">
+      {before && <><a href={`/blog/${before.id}/`}>Previous: {before.data.title}</a> </>}
+      <a href="/blog/">All posts</a>
+      <span>Written <time datetime={date.toISOString()}>{date.toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' })}</time></span>
+    </p>
   </article>
 </Base>
+
+<style>
+  article { max-width: calc(52rem + var(--gutter) * 2); margin: 0 auto; padding-top: clamp(2.5rem, 6vw, 5rem); }
+  h1 { font-size: clamp(2.4rem, 6vw, 4.75rem); letter-spacing: -0.04em; margin: 0.6rem 0 1rem; }
+  figure { margin: 2.25rem 0 3rem; }
+  figure :global(img) { width: 100%; height: auto; }
+  figcaption { max-width: 42rem; margin-top: 0.75rem; font-size: 0.9375rem; }
+  .prose { font-size: 1.125rem; }
+  .prose :global(h2) { font-size: 1.4rem; margin-bottom: -0.5rem; }
+  aside { max-width: 42rem; margin-top: 3rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); }
+  aside h2 { font-size: 1.05rem; letter-spacing: 0; margin-bottom: 0.5rem; }
+  .onward { display: block; margin-top: 3rem; padding: 1.75rem 2rem; border-radius: 8px; background: var(--stain); color: #fff; text-decoration: none; }
+  .onward:hover { background: var(--ink); color: #fff; }
+  .onward span { display: block; font-size: clamp(1.3rem, 2.6vw, 1.9rem); font-weight: 540; letter-spacing: -0.02em; line-height: 1.25; text-wrap: balance; }
+  .onward strong { display: block; margin-top: 0.9rem; font-weight: 520; }
+  .foot { display: flex; flex-wrap: wrap; gap: 0.5rem 1.75rem; margin-top: 1.75rem; font-size: 0.9375rem; }
+</style>

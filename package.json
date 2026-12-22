@@ -16,12 +16,13 @@
     "@astrojs/sitemap": "^3.7.8",
     "@fontsource-variable/mona-sans": "^5.3.1",
     "astro": "^7.5.3",
-    "openseadragon": "^6.1.1",
-    "three": "^0.188.0"
+    "openseadragon": "^6.1.1"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@fontsource/mona-sans": "^5.3.1",
     "@types/openseadragon": "^5.0.2",
-    "@types/three": "^0.188.0"
+    "@types/pdfkit": "^0.17.7",
+    "pdfkit": "^0.21.0"
   }
 }

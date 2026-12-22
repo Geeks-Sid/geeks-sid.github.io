@@ -3,7 +3,7 @@ import sitemap from '@astrojs/sitemap'
 
 export default defineConfig({
   site: 'https://geeks-sid.github.io',
-  integrations: [sitemap({ filter: (page) => !page.endsWith('/blog/') })],
+  integrations: [sitemap()],
   // Addresses from the previous site.
   redirects: {
     '/experience': '/#experience',

@@ -1,11 +1,7 @@
 ---
 import Base from '../layouts/Base.astro'
 import { byline, metrics, asOf, papers } from '../data/papers'
-import { awards, chapter, education, experience, grants, interests, profile, reviewing, software, span, talks, tools } from '../data/profile'
-
-const groups = [
-  ['Journal papers', 'journal'], ['Conference papers', 'conference'], ['Preprints', 'preprint'], ['Abstracts', 'abstract'], ['Datasets', 'dataset'], ['Other', 'other'],
-].map(([title, type]) => ({ title, items: papers.filter((p) => p.type === type) }))
+import { awards, chapter, cvFile, education, experience, grants, groups, interests, profile, reviewing, software, span, talks, tools } from '../data/profile'
 ---
 <Base title="CV" description={`Curriculum vitae of ${profile.name}`}>
   <article class="cv">
@@ -13,7 +9,7 @@ const groups = [
       <h1>{profile.name}</h1>
       <p>{profile.role}, {profile.org}. {profile.place}.</p>
       <p><a href={`mailto:${profile.email}`}>{profile.email}</a>, <a href="https://geeks-sid.github.io">geeks-sid.github.io</a>, {profile.links.map((l, i) => <>{i > 0 && ', '}<a href={l.url}>{l.label}</a></>)}</p>
-      <button class="button" type="button" id="print">Save as PDF</button>
+      <a class="button" href={cvFile} download>Download CV (PDF)</a>
     </header>
 
     <section><h2>Interests</h2><div><p>{interests}</p></div></section>
@@ -43,9 +39,9 @@ const groups = [
         <p>{metrics.citations.toLocaleString('en-US')} citations, h-index {metrics.hIndex}, i10-index {metrics.i10Index} (Google Scholar, {asOf}).</p>
         {groups.map((g) => (
           <h3 class="kind">{g.title}</h3>
-          <ol>{g.items.map((p) => {
+          <ol>{papers.filter((p) => p.type === g.type).map((p) => {
             const [before, me, after] = byline(p)
-            return <li>{before}<strong>{me}</strong>{after}. {p.url ? <a href={p.url}>{p.title}</a> : p.title}. <em>{p.venue}</em>, {p.year}.</li>
+            return <li>{before}<strong>{me}</strong>{after.replace(/\.$/, '')}. {p.url ? <a href={p.url}>{p.title}</a> : p.title}. <em>{p.venue}</em>, {p.year}.</li>
           })}</ol>
         ))}
         <h3 class="kind">Book chapter</h3>
@@ -81,7 +77,3 @@ const groups = [
     section > div > .item + .item { margin-top: 8pt; }
   }
 </style>
-
-<script>
-  document.querySelector('#print')!.addEventListener('click', () => print())
-</script>
