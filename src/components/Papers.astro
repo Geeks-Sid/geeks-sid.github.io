@@ -1,0 +1,139 @@
+---
+import Citations from './Citations.astro'
+import { asOf, bibtex, byline, metrics, papers } from '../data/papers'
+
+const types = [
+  ['all', 'All'], ['first', 'First author'], ['journal', 'Journal'], ['conference', 'Conference'], ['preprint', 'Preprint'], ['abstract', 'Abstract'], ['dataset', 'Dataset'],
+] as const
+const size = (t: string) => papers.filter((p) => t === 'all' || (t === 'first' ? p.position === 1 : p.type === t)).length
+---
+<section class="band" id="papers">
+  <div class="top">
+    <div>
+      <h2>Papers</h2>
+      <p class="lede">Cited {metrics.citations.toLocaleString('en-US')} times, with an h-index of {metrics.hIndex}, according to <a href="https://scholar.google.com/citations?user=N-MzecYAAAAJ">Google Scholar</a> on {asOf}.</p>
+    </div>
+    <Citations />
+  </div>
+
+  <form class="tools" hidden>
+    <div class="types" role="group" aria-label="Show">
+      {types.map(([key, label]) => <button type="button" data-type={key} aria-pressed={key === 'all' ? 'true' : 'false'}>{label} <span>{size(key)}</span></button>)}
+    </div>
+    <label class="find"><span class="vh">Search papers</span><input id="paper-search" type="search" placeholder="Search titles, authors, venues" /></label>
+    <label class="order">Sort by <select id="paper-order"><option value="new">newest</option><option value="cited">most cited</option></select></label>
+  </form>
+
+  <ol class="list" id="paper-list">
+    {papers.map((p, i) => {
+      const [before, me, after] = byline(p)
+      return (
+        <li data-type={p.type} data-first={p.position === 1 ? '' : undefined} data-year={p.year} data-cites={p.citations}
+            data-text={`${p.title} ${p.authors.join(' ')} ${p.last ?? ''} ${p.venue} ${p.year}`.toLowerCase()}>
+          <span class="year">{i === 0 || papers[i - 1].year !== p.year ? p.year : ''}</span>
+          <div>
+            <h3>{p.url ? <a href={p.url}>{p.title}</a> : p.title}</h3>
+            <p class="soft">{before}<strong>{me}</strong>{after}{p.count && p.count > 9 ? ` (${p.count} authors)` : ''}</p>
+            <p class="venue"><span>{p.venue}, {p.year}</span>{p.pdf && <a href={p.pdf}>PDF</a>}{p.code && <a href={p.code}>{p.code.includes('huggingface') ? 'Data' : 'Code'}</a>}<button type="button" data-bib={bibtex(p)}>Copy BibTeX</button></p>
+          </div>
+          <span class="cites">{p.citations > 0 && <><b>{p.citations.toLocaleString('en-US')}</b> {p.citations === 1 ? 'citation' : 'citations'}</>}</span>
+        </li>
+      )
+    })}
+  </ol>
+  <p class="none" hidden>No papers match. <button type="button">Clear the search</button></p>
+  <button class="button more" type="button" hidden>Show all <span></span></button>
+  <p class="vh" role="status" id="paper-status"></p>
+</section>
+
+<style>
+  .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 2rem 4rem; }
+  .top > div { flex: 1 1 24rem; }
+  h2 { margin-bottom: 1rem; }
+  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.75rem; margin-top: 3rem; }
+  .tools[hidden] { display: none; }
+  .types { display: flex; flex-wrap: wrap; gap: 0.25rem 1.35rem; margin-right: auto; }
+  .types button { padding: 0.35rem 0; border: 0; border-bottom: 2px solid transparent; background: none; }
+  .types button:hover { color: var(--eosin); }
+  .types [aria-pressed='true'] { border-color: var(--ink); font-weight: 600; }
+  .types span { color: var(--ink-soft); font-weight: 400; font-size: 0.875rem; }
+  .find input { width: 17.5rem; max-width: 100%; padding: 0.45rem 0.9rem; border: 1px solid #8b8599; border-radius: 999px; background: transparent; }
+  .find input::placeholder { color: var(--ink-soft); }
+  .order select { border: 0; border-bottom: 1px solid var(--ink-soft); background: transparent; padding: 0.3rem 0.1rem; }
+  .list { margin-top: 1.5rem; border-top: 1px solid var(--rule); }
+  .list li { display: grid; grid-template-columns: minmax(4.5rem, 1fr) 7fr minmax(8rem, 1fr); gap: 0 2rem; padding: 1.35rem 0; border-bottom: 1px solid var(--rule); }
+  .list li[hidden] { display: none; }
+  .year { font-weight: 560; font-size: 1.25rem; line-height: 1.3; }
+  h3 { font-size: 1.1875rem; max-width: 46rem; }
+  h3 a { color: var(--ink); text-decoration-color: transparent; }
+  h3 a:hover { text-decoration-color: currentColor; }
+  .list p { margin-top: 0.3rem; font-size: 0.9875rem; }
+  .list strong { color: var(--ink); font-weight: 600; }
+  .venue { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+  .venue button, .none button { padding: 0; border: 0; background: none; color: var(--stain); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.22em; }
+  .venue button:hover, .none button:hover { color: var(--eosin); }
+  .cites { text-align: right; color: var(--ink-soft); font-size: 0.9375rem; line-height: 1.6; }
+  .cites b { color: var(--ink); font-weight: 600; font-size: 1.1875rem; }
+  .none { margin-top: 1.5rem; }
+  .more { margin-top: 2rem; }
+  .more[hidden] { display: none; }
+  @media (max-width: 48rem) {
+    .list li { grid-template-columns: 1fr; }
+    .year:empty, .cites:empty { display: none; }
+    .year { margin-bottom: 0.6rem; }
+    .cites { text-align: left; margin-top: 0.3rem; }
+    .find, .find input { width: 100%; }
+  }
+</style>
+
+<script>
+  const root = document.querySelector('#papers')!
+  const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!
+  const list = $('#paper-list'), search = $<HTMLInputElement>('#paper-search'), order = $<HTMLSelectElement>('#paper-order')
+  const more = $('.more'), none = $('.none'), buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-type][aria-pressed]')]
+  const byDate = [...list.children] as HTMLElement[]
+  const byCites = [...byDate].sort((a, b) => Number(b.dataset.cites) - Number(a.dataset.cites))
+  const FIRST = 12
+  let type = 'all', all = false
+
+  function render() {
+    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean)
+    const rows = order.value === 'cited' ? byCites : byDate
+    const hits = rows.filter((r) =>
+      (type === 'all' || (type === 'first' ? r.dataset.first !== undefined : r.dataset.type === type)) && words.every((w) => r.dataset.text!.includes(w)))
+    const shown = new Set(all || type !== 'all' || words.length ? hits : hits.slice(0, FIRST))
+    if (list.firstElementChild !== rows[0] || list.lastElementChild !== rows.at(-1)) list.append(...rows)
+    let year = ''
+    for (const r of rows) {
+      r.hidden = !shown.has(r)
+      if (r.hidden) continue
+      const y = r.dataset.year!
+      r.querySelector('.year')!.textContent = order.value === 'cited' || y !== year ? y : ''
+      year = y
+    }
+    more.hidden = shown.size === hits.length
+    more.querySelector('span')!.textContent = String(hits.length)
+    none.hidden = hits.length > 0
+    $('#paper-status').textContent = `${hits.length} papers`
+  }
+
+  for (const b of buttons) b.addEventListener('click', () => {
+    type = b.dataset.type!
+    all = false
+    for (const o of buttons) o.setAttribute('aria-pressed', String(o === b))
+    render()
+  })
+  search.addEventListener('input', render)
+  order.addEventListener('change', render)
+  $('.tools').addEventListener('submit', (e) => e.preventDefault())
+  more.addEventListener('click', () => { all = true; render() })
+  none.querySelector('button')!.addEventListener('click', () => { search.value = ''; buttons[0].click(); search.focus() })
+  list.addEventListener('click', async (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-bib]')
+    if (!b) return
+    try { await navigator.clipboard.writeText(b.dataset.bib!); b.textContent = 'Copied' } catch { b.textContent = "Couldn't copy" }
+    setTimeout(() => { b.textContent = 'Copy BibTeX' }, 1600)
+  })
+  $('.tools').hidden = false
+  render()
+</script>

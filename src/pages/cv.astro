@@ -1,0 +1,87 @@
+---
+import Base from '../layouts/Base.astro'
+import { byline, metrics, asOf, papers } from '../data/papers'
+import { awards, chapter, education, experience, grants, interests, profile, reviewing, software, span, talks, tools } from '../data/profile'
+
+const groups = [
+  ['Journal papers', 'journal'], ['Conference papers', 'conference'], ['Preprints', 'preprint'], ['Abstracts', 'abstract'], ['Datasets', 'dataset'], ['Other', 'other'],
+].map(([title, type]) => ({ title, items: papers.filter((p) => p.type === type) }))
+---
+<Base title="CV" description={`Curriculum vitae of ${profile.name}`}>
+  <article class="cv">
+    <header>
+      <h1>{profile.name}</h1>
+      <p>{profile.role}, {profile.org}. {profile.place}.</p>
+      <p><a href={`mailto:${profile.email}`}>{profile.email}</a>, <a href="https://geeks-sid.github.io">geeks-sid.github.io</a>, {profile.links.map((l, i) => <>{i > 0 && ', '}<a href={l.url}>{l.label}</a></>)}</p>
+      <button class="button" type="button" id="print">Save as PDF</button>
+    </header>
+
+    <section><h2>Interests</h2><div><p>{interests}</p></div></section>
+
+    <section>
+      <h2>Experience</h2>
+      <div>{experience.map((e) => (
+        <div class="item">
+          <h3>{e.role}</h3>
+          <p class="soft">{[e.org, e.place].filter(Boolean).join(', ')}. {span(e, 'long')}</p>
+          <ul>{e.points.map((p) => <li>{p}</li>)}</ul>
+        </div>
+      ))}</div>
+    </section>
+
+    <section><h2>Education</h2><div>{education.map((e) => <p>{e.what}, {e.where}, {e.place}. <span class="soft">{span(e, 'long')}</span></p>)}</div></section>
+    <section><h2>Skills</h2><div><p>{tools}</p></div></section>
+    <section><h2>Software and data</h2><div>{software.map((s) => <p><a href={s.url}>{s.name}</a>. {s.text} <span class="soft">{s.part}.</span></p>)}</div></section>
+    <section><h2>Grants</h2><div>{grants.map((g) => <p>{g.text}. <span class="soft">{g.note}</span></p>)}</div></section>
+    <section><h2>Awards</h2><div>{awards.map((a) => <p>{a.text}. <span class="soft">{a.note}.</span></p>)}</div></section>
+    <section><h2>Talks</h2><div>{talks.map((t) => <p>{t.text}. <span class="soft">{t.note}.</span></p>)}</div></section>
+    <section><h2>Reviewer for</h2><div><p>{reviewing.join(', ')}</p></div></section>
+
+    <section>
+      <h2>Publications</h2>
+      <div>
+        <p>{metrics.citations.toLocaleString('en-US')} citations, h-index {metrics.hIndex}, i10-index {metrics.i10Index} (Google Scholar, {asOf}).</p>
+        {groups.map((g) => (
+          <h3 class="kind">{g.title}</h3>
+          <ol>{g.items.map((p) => {
+            const [before, me, after] = byline(p)
+            return <li>{before}<strong>{me}</strong>{after}. {p.url ? <a href={p.url}>{p.title}</a> : p.title}. <em>{p.venue}</em>, {p.year}.</li>
+          })}</ol>
+        ))}
+        <h3 class="kind">Book chapter</h3>
+        <p>{chapter}</p>
+      </div>
+    </section>
+  </article>
+</Base>
+
+<style>
+  .cv { padding: clamp(2.5rem, 6vw, 5rem) var(--gutter) 0; max-width: 72rem; }
+  h1 { font-size: clamp(2.5rem, 7vw, 5.5rem); letter-spacing: -0.045em; margin-bottom: 1.25rem; }
+  .button { margin-top: 1.5rem; }
+  section { display: grid; grid-template-columns: 1fr 3.4fr; gap: 0.75rem 2.5rem; margin-top: 2.5rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); }
+  h2 { font-size: 1.25rem; letter-spacing: -0.01em; line-height: 1.4; }
+  h3 { font-size: 1.0625rem; }
+  section > div > * + * { margin-top: 0.6rem; }
+  section > div > .item + .item { margin-top: 1.6rem; }
+  ul { list-style: disc; padding-left: 1.1rem; margin-top: 0.35rem; }
+  .kind { margin-top: 1.6rem !important; }
+  ol li { padding-left: 1.4rem; text-indent: -1.4rem; margin-top: 0.4rem; }
+  @media (max-width: 48rem) { section { grid-template-columns: 1fr; } }
+  @media print {
+    @page { margin: 16mm 15mm; }
+    :global(body) { background: #fff; font-size: 9.5pt; line-height: 1.42; }
+    .cv { padding: 0; max-width: none; }
+    .button { display: none; }
+    h1 { font-size: 24pt; margin-bottom: 6pt; }
+    h2 { font-size: 10.5pt; } h3 { font-size: 10pt; break-after: avoid; }
+    section { margin-top: 10pt; padding-top: 7pt; grid-template-columns: 1fr 5fr; gap: 0 14pt; }
+    a { color: inherit; text-decoration: none; }
+    li, .item > p { break-inside: avoid; }
+    section > div > .item + .item { margin-top: 8pt; }
+  }
+</style>
+
+<script>
+  document.querySelector('#print')!.addEventListener('click', () => print())
+</script>

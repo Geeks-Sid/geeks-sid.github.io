@@ -1,0 +1,20 @@
+---
+import Base from '../../layouts/Base.astro'
+import { posts } from '../../data/posts'
+const list = await posts()
+if (!list.length) return Astro.redirect('/')
+const day = (d: Date) => d.toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' })
+---
+<Base title="Writing">
+  <section class="band">
+    <h1 style="font-size:clamp(2.5rem,7vw,6rem);letter-spacing:-0.04em">Writing</h1>
+    <ol class="rows">
+      {list.map((p) => (
+        <li>
+          <time class="soft" datetime={p.data.date.toISOString()}>{day(p.data.date)}</time>
+          <div><h3><a href={`/blog/${p.id}/`}>{p.data.title}</a>{p.data.draft && ' (draft)'}</h3><p class="soft">{p.data.summary}</p></div>
+        </li>
+      ))}
+    </ol>
+  </section>
+</Base>

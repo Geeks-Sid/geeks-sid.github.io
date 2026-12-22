@@ -1,69 +1,66 @@
-# Siddhesh Thakur - Portfolio
+# geeks-sid.github.io
 
-A professional, minimal terminal-style portfolio.
+Siddhesh Thakur's website. Built with [Astro](https://astro.build), [three.js](https://threejs.org) for the head and [OpenSeadragon](https://openseadragon.github.io) for the pathology slide.
 
-## Tech Stack
-- **React + Vite** (TypeScript)
-- **Vanilla CSS** (Minimalist Terminal Aesthetic)
-- **Fuse.js** (Client-side fuzzy search)
-- **GitHub Actions** (Automated deployment)
+## Run it
 
-## Content Management
-
-### 1. Adding a Blog Post
-Use the scaffold command:
+Needs Node 22.23.4 or later.
 
 ```bash
-npm run new:post -- "Your Post Title"
+npm install
+npm run dev      # http://localhost:4321
+npm run build    # type check, then build into dist/
 ```
 
-That creates a new Markdown file in `src/content/blog/` with the correct filename and frontmatter.
+Every push to `main` builds the site and publishes it to GitHub Pages.
 
-Then edit the generated file. The format is:
-```yaml
----
-title: "Your Post Title"
-date: "YYYY-MM-DD"
-summary: "A short description for the listing page."
-tags: ["AI", "Research"]
----
-# Your Title
-Post content starts here...
-```
+## Change it
 
-Publishing flow:
-- `npm run dev` to preview locally while writing.
-- `npm run build` to verify the site still builds.
-- Commit and push to `main`.
-- GitHub Actions deploys the updated site to GitHub Pages automatically.
+| To change | Edit |
+| --- | --- |
+| Papers and citation counts | `src/data/publications.json` |
+| Jobs, education, grants, awards, talks, software, links | `src/data/profile.ts` (the home page and `/cv` both read it) |
+| How the timeline opens | `src/components/Timeline.astro` and `src/scripts/timeline.ts` |
+| The text beside the head and the slide | `src/components/Stage.astro` |
+| "Out of the lab, into the clinic" | `src/pages/index.astro` |
+| LaTeX CV | `cv/` (not published) |
 
-There is no Vercel dependency in the current setup.
+### Papers and citations
 
-### 2. Adding a Publication
-Open `src/data/publications.json` and add a new entry to the array:
+Citation numbers are a snapshot of [Google Scholar](https://scholar.google.com/citations?user=N-MzecYAAAAJ), which has no public API. To refresh them, edit `citations`, `hIndex`, `i10Index`, `byYear` and `asOf` at the top of `publications.json`. The date on the page comes from `asOf`.
+
+A paper looks like this:
+
 ```json
 {
-  "id": "unique-id-2026",
-  "type": "journal",
+  "id": "short-unique-name",
+  "title": "Title of the paper",
+  "authors": ["Siddhesh Thakur", "Second Author"],
+  "position": 1,
+  "count": 12,
+  "last": "Last Author",
+  "venue": "Neuro-Oncology",
   "year": 2026,
-  "title": "Title of your new paper",
-  "authors": "S. Thakur, et al.",
-  "venue": "Name of the Journal/Conference",
-  "doi": "https://doi.org/...",
-  "pdf": "https://link-to-pdf..."
+  "type": "journal",
+  "url": "https://doi.org/...",
+  "doi": "10....",
+  "citations": 0
 }
 ```
-Supported types: `journal`, `conference`, `preprint`, `abstract`.
 
-### 3. Updating the CV
-Replace the file `public/Data_Engineer_Siddhesh_Latest_CV_All_Ed.pdf` with your new PDF using the **exact same filename**.
+`authors` holds up to the first six names, `position` is your place in the author list and `count` is how many authors there are. `type` is `journal`, `conference`, `preprint`, `abstract`, `dataset` or `other`. Leave out `url` and `doi` if the work has no public page.
 
-## Development
+### Blog posts
+
 ```bash
-npm install    # Install dependencies
-npm run dev    # Start development server
-npm run build  # Build for production
+npm run new:post -- "Post title"
 ```
 
-## Deployment
-Deployment is automated via GitHub Actions. Every push to the `main` branch will trigger a build and publish to GitHub Pages.
+This creates a Markdown file in `src/content/blog/`. Posts start as drafts, which only `npm run dev` shows. Delete the `draft: true` line to publish. The Writing link appears once there is a published post.
+
+## The scan and the slide
+
+- **Head:** the ICBM 2009a T1 template from the McConnell Brain Imaging Centre, McGill University. Its notice is in `public/volume/LICENSE.txt` and must stay with the data.
+- **Slide:** a glioblastoma, TCGA-06-1087-01Z-00-DX2, from the [NCI Genomic Data Commons](https://portal.gdc.cancer.gov/files/dd43c813-8113-4adb-8a35-d30ef7530199) (open access). The background was cleaned.
+
+`scripts/assets/pack_volume.py` and `scripts/assets/tile_slide.py` rebuild both from the original files.

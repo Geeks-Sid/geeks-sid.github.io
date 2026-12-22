@@ -3,6 +3,7 @@ title: "First Post: Building a Minimalist Academic Portfolio"
 date: "2026-03-07"
 summary: "An overview of the design choices and tech stack used for this portfolio."
 tags: ["webdev", "minimalism"]
+draft: true
 ---
 
 # Building a Minimalist Academic Portfolio

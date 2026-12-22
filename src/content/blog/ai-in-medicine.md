@@ -3,6 +3,7 @@ title: "The Future of Multi-modal AI in Medicine"
 date: "2026-03-01"
 summary: "Exploring how LLMs and computer vision are converging in clinical diagnostics."
 tags: ["AI", "medicine", "research"]
+draft: true
 ---
 
 # The Future of Multi-modal AI in Medicine

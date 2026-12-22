@@ -1,0 +1,126 @@
+---
+import { education, experience, span } from '../data/profile'
+
+/** The middle of the month, as a decimal year. */
+const decimal = (d: string) => { const [y, m] = d.split('-').map(Number); return y + (m - 0.5) / 12 }
+const today = new Date()
+const now = today.getFullYear() + (today.getMonth() + today.getDate() / 31) / 12
+
+const items = [
+  ...experience.map((e) => ({ ...e, kind: 'work' })),
+  ...education.map((e) => ({ id: e.id, start: e.start, end: e.end, role: e.what, org: e.where, place: e.place, points: [] as string[], kind: 'study' })),
+].map((e) => ({ ...e, from: decimal(e.start), to: e.end ? decimal(e.end) : now, where: [e.org, e.place].filter(Boolean).join(', ') }))
+  .sort((a, b) => b.to - a.to)
+
+const first = Math.min(...items.map((e) => e.from))
+const at = (t: number) => (now - t) / (now - first)
+const years = Array.from({ length: Math.floor(now) - Math.ceil(first) + 1 }, (_, i) => Math.floor(now) - i)
+---
+<div class="time" data-now={now} data-first={first}>
+  <div class="rail" aria-hidden="true">
+    <div class="axis">
+      {years.map((y) => <span class="tick" style={`--y:${at(y)}`}>{y}</span>)}
+      {['pale', 'ink'].map((layer) => (
+        <div class:list={['bars', layer]}>
+          {items.map((e) => <a href={`#${e.id}`} tabindex="-1" class={e.kind} title={`${e.role}, ${span(e)}`} style={`--y:${at(e.to)};--h:${at(e.from) - at(e.to)}`}></a>)}
+        </div>
+      ))}
+      <div class="mark"><b>{Math.floor(now)}</b></div>
+    </div>
+    <p class="key"><span>Work</span><span>Study</span></p>
+  </div>
+
+  <ol class="entries">
+    {items.map((e) => (
+      <li id={e.id} class={e.kind} data-to={e.to}>
+        {e.points.length ? (
+          <details open>
+            <summary>
+              <span class="when">{span(e)}</span>
+              <h3>{e.role}</h3>
+              <span class="org">{e.where}</span>
+              <i class="sign"></i>
+            </summary>
+            <ul>{e.points.map((p, i) => <li style={`--i:${i}`}>{p}</li>)}</ul>
+          </details>
+        ) : (
+          <div class="plain">
+            <span class="when">{span(e)}</span>
+            <h3>{e.role}</h3>
+            <span class="org">{e.where}</span>
+          </div>
+        )}
+      </li>
+    ))}
+  </ol>
+</div>
+
+<style>
+  .time { display: grid; grid-template-columns: 17rem minmax(0, 1fr); gap: 0 clamp(2rem, 6vw, 6rem); margin-top: 2.5rem; }
+
+  /* The rail: eleven years to scale, one lane for work and one for study. */
+  .rail { --tall: min(66svh, 36rem); position: sticky; top: calc((100svh - var(--tall)) / 2); height: var(--tall); margin: 2rem 0 3rem; }
+  .axis { position: relative; height: calc(100% - 2rem); }
+  .tick { position: absolute; top: calc(var(--y) * 100%); left: 0; translate: 0 -50%; font-size: 0.875rem; line-height: 1; color: var(--ink-soft); }
+  .bars { position: absolute; inset: 0 auto 0 3.25rem; width: 6.5rem; }
+  .bars a { position: absolute; top: calc(var(--y) * 100%); height: max(var(--h) * 100% - 2px, 4px); width: 3rem; border-radius: 2px; background: var(--stain); }
+  .bars .study { left: 3.5rem; background: var(--eosin); }
+  .pale a { opacity: 0.16; transition: opacity 0.2s; }
+  .pale a:hover { opacity: 0.32; }
+  .ink { pointer-events: none; clip-path: inset(0 0 calc((1 - var(--at, 1)) * 100%) 0); }
+  .mark { display: none; position: absolute; top: calc(var(--at, 1) * 100%); left: 3.25rem; width: 7.25rem; border-top: 1.5px solid var(--ink); }
+  .live .mark { display: block; }
+  .mark b { position: absolute; left: calc(100% + 0.75rem); top: 0; translate: 0 -54%; font-size: 2.75rem; font-weight: 560; letter-spacing: -0.045em; line-height: 1; }
+  .key { position: absolute; bottom: 0; left: 3.25rem; display: flex; font-size: 0.875rem; line-height: 1; color: var(--ink-soft); }
+  .key span { width: 3.5rem; }
+
+  .entries { border-top: 1px solid var(--rule); }
+  .entries > li { border-bottom: 1px solid var(--rule); scroll-margin-top: calc(var(--nav) + 1rem); }
+  summary, .plain { position: relative; display: grid; gap: 0.2rem; padding: 1.6rem 3.5rem 1.6rem 0; }
+  summary { cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  .when { font-size: 0.9375rem; color: var(--ink-soft); }
+  .when::before { content: ''; display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.55rem; border-radius: 2px; background: var(--stain); }
+  .study .when::before { background: var(--eosin); }
+  h3 { font-size: clamp(1.4rem, 2.2vw, 1.875rem); letter-spacing: -0.02em; line-height: 1.2; }
+  summary:hover h3 { color: var(--stain); }
+  .org { max-width: 42rem; color: var(--ink-soft); }
+  .sign { position: absolute; right: 0.5rem; top: 50%; width: 1.125rem; height: 1.125rem; translate: 0 -50%; }
+  .sign::before, .sign::after { content: ''; position: absolute; inset: calc(50% - 1px) 0 auto; height: 2px; background: var(--stain); }
+  .sign::after { rotate: 90deg; transition: rotate 0.35s; }
+  [open] .sign::after { rotate: 0deg; }
+  details ul { list-style: disc; max-width: 44rem; padding: 0 0 2rem 1.1rem; }
+  details ul li + li { margin-top: 0.5rem; }
+  details ul li::marker { color: #a79fb8; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .live details { interpolate-size: allow-keywords; }
+    .live details::details-content { block-size: 0; overflow: clip; transition: block-size 0.6s cubic-bezier(0.2, 0.7, 0.2, 1), content-visibility 0.6s allow-discrete; }
+    .live details[open]::details-content { block-size: auto; }
+    .live [open] ul li { animation: rise 0.55s calc(0.08s + var(--i) * 0.07s) cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+    .still details::details-content, .still .sign::after { transition: none !important; }
+    .still ul li { animation: none !important; }
+  }
+  /* Nothing moves for visitors who ask for that: each entry keeps its place and fades in. */
+  @media (prefers-reduced-motion: reduce) {
+    details ul { transition: opacity 0.7s; }
+    .unread ul { opacity: 0; }
+    [open] .sign::after { transition: none; }
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(0.9rem); } }
+
+  /* No room for the rail: a single line runs beside the entries and fills as they are read. */
+  @media (max-width: 60rem) {
+    .time { display: block; }
+    .rail { display: none; }
+    .entries { position: relative; padding-left: 1.6rem; border-top: 0; }
+    .entries::before, .entries::after { content: ''; position: absolute; left: 0.25rem; top: 2.4rem; bottom: 0; width: 2px; background: var(--rule); }
+    .entries::after { background: var(--stain); transform: scaleY(var(--read, 1)); transform-origin: top; }
+    .when::before { position: absolute; z-index: 1; left: -1.65rem; top: 2rem; width: 0.75rem; height: 0.75rem; border-radius: 50%; box-shadow: 0 0 0 4px var(--glass); }
+    .entries > li:last-child { border-bottom: 0; }
+  }
+</style>
+
+<script>
+  import '../scripts/timeline'
+</script>

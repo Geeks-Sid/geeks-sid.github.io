@@ -1,0 +1,143 @@
+---
+import { profile } from '../data/profile'
+---
+<section class="stage" id="research" aria-label="Research">
+  <h1>Siddhesh <span>Thakur</span></h1>
+
+  <div class="bench" aria-hidden="true">
+    <div class="specimen">
+      <div class="head">
+        <img src="/volume/poster.webp" alt="" width="900" height="900" fetchpriority="high" />
+        <canvas></canvas>
+      </div>
+      <div class="field"><div class="slide"></div></div>
+      <div class="scale"><i></i><span></span></div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div class="note intro" data-step="head">
+      <p class="claim">I build AI that reads medical images, from a whole head down to a single cell.</p>
+      <div class="who">
+        <p>{profile.role}, {profile.org}</p>
+        <ul>{profile.links.slice(0, 3).map((l) => <li><a href={l.url} rel="me">{l.label}</a></li>)}<li><a href={`mailto:${profile.email}`}>Email</a></li></ul>
+      </div>
+    </div>
+
+    <div class="note" data-step="brain">
+      <div>
+        <h2>First, take off the skull</h2>
+        <p>Measuring a brain tumor starts with removing everything that isn’t brain. Most tools for that were built on healthy heads and slip when a tumor is there.</p>
+        <p>BrainMaGe, which I built at Penn, was made for tumors. We tested it on 3,340 scans, and it works with any one of the standard MRI sequences.</p>
+        <p class="refs"><a href="https://doi.org/10.1016/j.neuroimage.2020.117081">NeuroImage, 2020</a> <a href="https://github.com/CBICA/BrainMaGe">Code</a></p>
+      </div>
+    </div>
+
+    <div class="note" data-step="inside">
+      <div>
+        <h2>Then read what’s inside</h2>
+        <p>For someone with multiple sclerosis, the question at every scan is what has changed. Our software has answered it in routine care for more than 19,000 patients over ten years.</p>
+        <p>It also picks out who needs a contrast injection, so that the others can skip it.</p>
+        <p class="refs"><a href="https://doi.org/10.3389/fmed.2022.797586">Frontiers in Medicine, 2022</a></p>
+      </div>
+    </div>
+
+    <div class="note" data-step="slide">
+      <div>
+        <h2>Now look closer</h2>
+        <p>This is a real glioblastoma, about 3 by 4 millimeters, stained and scanned at half a micron per pixel.</p>
+        <p>From 2023 to 2026 I worked on slides like it at Indiana University, where I built the path from scanner to model: ingestion, conversion, anonymization and quality control.</p>
+      </div>
+    </div>
+
+    <div class="note" data-step="region">
+      <div>
+        <h2>One tumor, many tissues</h2>
+        <p>BraTS-Path asks whether AI can tell the regions of a glioblastoma apart. Eight neuropathologists labeled 309,118 image patches, and six methods competed on them.</p>
+        <p>The best reached 69% accuracy. There is a lot left to do.</p>
+        <p class="refs"><a href="https://doi.org/10.1093/neuonc/noag283">Neuro-Oncology, 2026</a></p>
+      </div>
+    </div>
+
+    <div class="note" data-step="cells">
+      <div>
+        <h2>Down to the nuclei</h2>
+        <p>Turning slides into numbers a model can use takes a great deal of GPU time. TRACE does it once, for the whole of TCGA and CPTAC, at three magnifications, and gives the result away.</p>
+        <p class="refs"><a href="https://doi.org/10.59275/j.melba.2026-c671">MELBA, 2026</a> <a href="https://huggingface.co/datasets/IUCompPath/TRACE">Dataset</a></p>
+        <button class="button" type="button" id="explore">Explore this slide</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<dialog class="viewer" aria-label="Glioblastoma slide viewer">
+  <div class="viewer-slide"></div>
+  <div class="scale"><i></i><span></span></div>
+  <div class="viewer-bar">
+    <button type="button" data-zoom="1.6" aria-label="Zoom in">+</button>
+    <button type="button" data-zoom="0.625" aria-label="Zoom out">−</button>
+    <button type="button" data-close>Close</button>
+  </div>
+</dialog>
+
+<style>
+  .stage { position: relative; --view: calc(100svh - var(--nav)); --s: min(var(--view), 58vw); }
+  h1 {
+    position: absolute; inset: 0.02em 0 auto; z-index: 0; text-align: center; white-space: nowrap;
+    font-size: min(12.1vw, 34svh); font-weight: 600; font-stretch: 100%; letter-spacing: -0.055em; line-height: 1;
+  }
+  .bench { position: sticky; top: var(--nav); height: var(--view); z-index: 1; overflow: clip; }
+  .specimen { position: absolute; width: var(--s); height: var(--s); bottom: 0; left: calc(50% - var(--s) / 2 + var(--shift, 0) * 19vw); touch-action: pan-y; cursor: grab; }
+  .specimen:active { cursor: grabbing; }
+  .head, .head img, .head canvas, .field, .slide { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .head canvas { opacity: 0; }
+  .head.live canvas { opacity: 1; }
+  .head.live img { visibility: hidden; }
+  .field { inset: 1% auto auto 5%; width: 90%; height: 90%; border-radius: 50%; overflow: hidden; opacity: 0; pointer-events: none; }
+
+  .notes { position: relative; z-index: 2; margin-top: calc(-1 * var(--view)); padding: 0 var(--gutter); pointer-events: none; }
+  .notes a, .notes button, .notes p, .notes h2 { pointer-events: auto; }
+  .note { min-height: 150svh; display: flex; align-items: center; }
+  .note > div { max-width: min(27rem, 34vw); }
+  .note p { margin-top: 1.1rem; }
+  .refs { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; }
+  .button { margin-top: 1.75rem; }
+  .intro { min-height: var(--view); align-items: flex-end; justify-content: space-between; gap: 2rem; padding-bottom: 2.75rem; }
+  .intro p { margin: 0; }
+  .claim { max-width: 10.75em; font-size: clamp(1.35rem, 2vw, 1.875rem); line-height: 1.25; letter-spacing: -0.02em; font-weight: 480; text-wrap: balance; }
+  .note > .who { max-width: min(16rem, 22vw); }
+  .who ul { display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; margin-top: 0.75rem; }
+
+  .scale { position: absolute; bottom: 1.25rem; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 0.6rem; font-size: 0.9375rem; white-space: nowrap; pointer-events: none; }
+  .scale i { display: block; height: 6px; border: solid var(--ink); border-width: 0 1.5px 1.5px; }
+
+  .viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--glass); }
+  .viewer::backdrop { background: var(--glass); }
+  .viewer-slide { position: absolute; inset: 0; }
+  .viewer .scale { padding: 0.3rem 0.9rem; border-radius: 999px; background: var(--glass); }
+  .viewer-bar { position: absolute; top: 1rem; right: var(--gutter); display: flex; gap: 0.5rem; }
+  .viewer-bar button { min-width: 2.75rem; height: 2.75rem; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 999px; background: var(--glass); }
+  .viewer-bar button:hover { border-color: var(--stain); color: var(--stain); }
+
+  @media (max-height: 30rem) { .who { font-size: 0.875rem; line-height: 1.45; } .intro { padding-bottom: 1.5rem; } }
+
+  @media (max-width: 60rem) and (max-aspect-ratio: 4/3) {
+    /* The head takes the room left between the name and the introduction. */
+    .stage { --name: min(21.5vw, 17svh); --s: min(96vw, 56svh, max(44svh, (var(--view) - 17.5rem - 1.9 * var(--name)) / 0.79)); }
+    h1 { inset: 0.1em 0 auto; font-size: var(--name); line-height: 0.88; }
+    h1 span { display: block; }
+    .specimen { left: calc(50% - var(--s) / 2); bottom: auto; top: calc((1 - var(--shift, 0)) * (1.9 * var(--name) - 0.16 * var(--s))); }
+    .note { align-items: flex-end; padding-bottom: 6svh; min-height: 135svh; }
+    .note > div { max-width: 34rem; margin: 0 calc(-1 * var(--gutter)); padding: 1.25rem var(--gutter); background: var(--glass); }
+    .note h2 { font-size: 1.75rem; }
+    .intro { min-height: max(var(--view), 1.9 * var(--name) + 0.79 * var(--s) + 20.5rem); flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 1rem; padding-bottom: 1.5rem; }
+    .note > .who { padding: 0; margin: 0; max-width: 30rem; font-size: 0.975rem; }
+    /* A band of page colour, so the text stays readable as it passes over the head. */
+    .claim, .note > .who { background: var(--glass); box-shadow: 0 0 0 100vmax var(--glass); clip-path: inset(-1rem -100vmax); }
+    .specimen .scale { bottom: -1.5rem; }
+  }
+</style>
+
+<script>
+  import '../scripts/stage'
+</script>

@@ -1,0 +1,16 @@
+---
+import { render } from 'astro:content'
+import Base from '../../layouts/Base.astro'
+import { posts } from '../../data/posts'
+
+export const getStaticPaths = async () => (await posts()).map((post) => ({ params: { slug: post.id }, props: { post } }))
+const { post } = Astro.props
+const { Content } = await render(post)
+---
+<Base title={post.data.title} description={post.data.summary} noindex={post.data.draft}>
+  <article class="band">
+    <h1 style="font-size:clamp(2.1rem,4.6vw,4rem);letter-spacing:-0.035em;max-width:20ch">{post.data.title}</h1>
+    <p class="soft" style="margin:1rem 0 2.5rem"><time datetime={post.data.date.toISOString()}>{post.data.date.toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' })}</time></p>
+    <div class="prose"><Content /></div>
+  </article>
+</Base>

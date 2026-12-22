@@ -1,0 +1,60 @@
+---
+import Base from '../layouts/Base.astro'
+import Papers from '../components/Papers.astro'
+import Stage from '../components/Stage.astro'
+import Timeline from '../components/Timeline.astro'
+import { awards, grants, reviewing, software, talks } from '../data/profile'
+---
+<Base home>
+  <Stage />
+
+  <section class="band travel">
+    <h2>Out of the lab, into the clinic</h2>
+    <div class="pair">
+      <div>
+        <h3>Across hospitals, without moving patient data</h3>
+        <p>Hospitals can rarely pool their scans. With federated learning, the model travels to each hospital and the scans stay put. The FeTS challenge put this to the test at 32 institutions.</p>
+        <p><a href="https://doi.org/10.1038/s41467-025-60466-1">Nature Communications, 2025</a></p>
+      </div>
+      <div>
+        <h3>On the computers clinics already have</h3>
+        <p>Many clinics have no GPU server. I optimize trained models for ordinary hardware. In our tests on radiology, pathology and photographs, they ran up to 32× faster and used up to 93% less memory, with little or no loss of accuracy.</p>
+        <p><a href="https://doi.org/10.1016/j.compbiomed.2025.110615">Computers in Biology and Medicine, 2025</a></p>
+      </div>
+    </div>
+  </section>
+
+  <Papers />
+
+  <section class="band" id="software">
+    <h2>Software and data</h2>
+    <p class="lede">Open for anyone to use.</p>
+    <ul class="rows">
+      {software.map((s) => (
+        <li>
+          <h3><a href={s.url}>{s.name}</a></h3>
+          <div class="work"><p>{s.text}</p><p class="soft">{s.part}. {s.facts}.</p></div>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="band" id="experience">
+    <h2>Experience</h2>
+    <Timeline />
+    <div class="triple">
+      <div><h3>Grants</h3>{grants.map((g) => <p>{g.text}<br /><span class="soft">{g.note}</span></p>)}<h3>Reviewer for</h3><p>{reviewing.join(', ')}</p></div>
+      <div><h3>Awards</h3>{awards.map((w) => <p>{w.url ? <a href={w.url}>{w.text}</a> : w.text}<br /><span class="soft">{w.note}</span></p>)}</div>
+      <div><h3>Talks</h3>{talks.map((t) => <p>{t.text}<br /><span class="soft">{t.note}</span></p>)}</div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .pair, .triple { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 2.5rem clamp(2rem, 6vw, 6rem); margin-top: 2.5rem; }
+  .triple p + h3 { margin-top: 2.5rem; }
+  .pair p, .triple p { margin-top: 0.75rem; max-width: 32rem; }
+  .triple { margin-top: clamp(3.5rem, 8vw, 6rem); }
+  .work { max-width: 44rem; }
+  .work > * + * { margin-top: 0.4rem; }
+</style>

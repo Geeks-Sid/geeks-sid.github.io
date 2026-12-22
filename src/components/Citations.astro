@@ -1,0 +1,38 @@
+---
+import { metrics, asOf } from '../data/papers'
+const years = Object.entries(metrics.byYear)
+const top = Math.max(...years.map(([, n]) => n))
+const peak = years.findIndex(([, n]) => n === top)
+const labelled = new Set([0, peak, years.length - 1])
+---
+<figure>
+  <div class="plot" aria-hidden="true">
+    {years.map(([year, n], i) => (
+      <div class:list={['col', { on: labelled.has(i) }]}>
+        <span class="n">{n}</span>
+        <i style={`height:${(n / top) * 100}%`}></i>
+        <span class="y">{year}</span>
+      </div>
+    ))}
+  </div>
+  <figcaption class="soft">Citations per year, to {asOf}</figcaption>
+  <table class="vh">
+    <caption>Citations per year</caption>
+    <tbody>{years.map(([year, n]) => <tr><th scope="row">{year}</th><td>{n}</td></tr>)}</tbody>
+  </table>
+</figure>
+
+<style>
+  figure { width: 100%; max-width: 27rem; }
+  .plot { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .col { display: grid; grid-template-rows: 1.5rem 7.5rem 1.6rem; justify-items: center; align-items: end; text-align: center; }
+  .col i { grid-row: 2; width: min(100% - 2px, 1.5rem); background: #7d66b8; border-radius: 4px 4px 0 0; }
+  .n { grid-row: 2; align-self: end; opacity: 0; font-size: 0.875rem; grid-column: 1; }
+  .col { position: relative; }
+  .n { grid-row: 1; }
+  .on .n, .col:hover .n { opacity: 1; }
+  .col:hover i { background: var(--stain); }
+  .y { grid-row: 3; font-size: 0.8125rem; color: var(--ink-soft); align-self: center; }
+  .col i + .y { border-top: 1px solid var(--rule); width: 100%; padding-top: 0.25rem; }
+  figcaption { margin-top: 0.5rem; font-size: 0.875rem; }
+</style>

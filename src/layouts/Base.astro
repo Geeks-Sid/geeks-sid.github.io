@@ -1,0 +1,90 @@
+---
+import '@fontsource-variable/mona-sans/wdth.css'
+import '../styles/global.css'
+import { profile } from '../data/profile'
+import { posts } from '../data/posts'
+
+interface Props { title?: string; description?: string; home?: boolean; noindex?: boolean }
+const { title, description = profile.description, home = false, noindex = false } = Astro.props
+const heading = title ? `${title} | ${profile.name}` : `${profile.name}, AI for medical imaging`
+const url = new URL(Astro.url.pathname, Astro.site)
+const nav = [
+  ['Research', '/#research'], ['Papers', '/#papers'], ['Software', '/#software'], ['Experience', '/#experience'],
+  ...((await posts()).length ? [['Writing', '/blog/']] : []),
+  ['CV', '/cv/'],
+]
+const person = {
+  '@context': 'https://schema.org', '@type': 'Person', name: profile.name, url: String(Astro.site), jobTitle: profile.role,
+  affiliation: { '@type': 'Organization', name: 'Children’s Hospital of Philadelphia' }, sameAs: profile.links.map((l) => l.url),
+}
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{heading}</title>
+    <meta name="description" content={description} />
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={url} />}
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate" type="application/rss+xml" title={profile.name} href="/rss.xml" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <meta name="theme-color" content="#f1f1f3" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={heading} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={url} />
+    <meta property="og:image" content={new URL('/og.png', Astro.site)} />
+    <meta name="twitter:card" content="summary_large_image" />
+    {home && <script type="application/ld+json" set:html={JSON.stringify(person)} is:inline />}
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class:list={['nav', { home }]}>
+      <a class="nav-name" href="/">{profile.name}</a>
+      <nav aria-label="Main">
+        {nav.map(([label, href]) => <a href={href}>{label}</a>)}
+      </nav>
+    </header>
+    <main id="main"><slot /></main>
+    <footer>
+      <p class="reach"><a href={`mailto:${profile.email}`}>{profile.email}</a></p>
+      <ul>{profile.links.map((l) => <li><a href={l.url} rel="me">{l.label}</a></li>)}</ul>
+      <p class="credits soft">
+        Head: ICBM 2009a template, © 1993–2004 Louis Collins, McConnell Brain Imaging Centre, McGill University (<a href="/volume/LICENSE.txt">licence</a>).
+        Slide: TCGA-06-1087, glioblastoma, <a href="https://portal.gdc.cancer.gov/files/dd43c813-8113-4adb-8a35-d30ef7530199">NCI Genomic Data Commons</a>, background cleaned.
+        Drawn with three.js and OpenSeadragon.
+      </p>
+    </footer>
+  </body>
+</html>
+
+<style>
+  .nav {
+    position: sticky; top: 0; z-index: 10; height: var(--nav); padding: 0 var(--gutter);
+    display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; background: var(--glass);
+  }
+  .nav a { color: var(--ink); text-decoration: none; }
+  .nav a:hover { color: var(--eosin); }
+  .nav-name { font-weight: 600; white-space: nowrap; }
+  .nav.home .nav-name { opacity: 0; transition: opacity 0.25s; }
+  .nav.home.named .nav-name, .nav.home .nav-name:focus-visible { opacity: 1; }
+  .nav nav { display: flex; gap: clamp(0.9rem, 2.2vw, 2rem); font-size: 0.975rem; overflow-x: auto; scrollbar-width: none; }
+  footer { padding: clamp(5rem, 12vw, 10rem) var(--gutter) 2.5rem; }
+  .reach { font-size: clamp(1.4rem, 5vw, 4.25rem); font-weight: 540; font-stretch: 108%; letter-spacing: -0.035em; line-height: 1.1; }
+  .reach a { color: var(--ink); text-decoration: none; }
+  .reach a:hover { color: var(--eosin); }
+  footer ul { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; margin: 1.75rem 0 4rem; }
+  .credits { max-width: 46rem; font-size: 0.875rem; }
+  @media (max-width: 48rem) {
+    /* The name is the headline on the home page, so phones get the room for links. */
+    .nav.home .nav-name { display: none; }
+    .nav { gap: 1rem; }
+    .nav nav { font-size: 0.9375rem; gap: clamp(0.7rem, 3.4vw, 1.5rem); }
+    .nav nav a { padding: 0.5rem 0; }
+    /* Elsewhere the name leads back to the home page and its sections. */
+    .nav:not(.home) nav a[href^='/#']:not([href='/#papers']) { display: none; }
+  }
+  @media print { .nav, footer { display: none; } }
+</style>
